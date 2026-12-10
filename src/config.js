@@ -21,8 +21,8 @@ export const config = {
   rawFirstMessagesLog: path.join(DATA_DIR, 'raw-first-messages.log'),
   // Nomor untuk pairing code (angka saja, dengan kode negara). Kosong = pakai QR.
   pairingNumber: (process.env.PAIRING_NUMBER || '').replace(/\D/g, ''),
-  // Fase 1: balas "ping" dengan "pong" untuk tes koneksi.
-  pingPong: bool(process.env.PING_PONG, true),
+  // Balas "ping" dengan "pong" untuk tes koneksi (default mati).
+  pingPong: bool(process.env.PING_PONG, false),
   // Sinkronisasi riwayat saat login pertama (dipakai penuh di fase 4).
   historySync: bool(process.env.HISTORY_SYNC, false)
 }
