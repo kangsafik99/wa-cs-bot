@@ -1,10 +1,15 @@
-// Alur pesan masuk. Fase 1: log, catat pesan pertama kontak baru, ping → pong,
-// dan bedakan pesan fromMe dari HP (CS manusia) dengan pesan yang dikirim bot.
-// Fase berikutnya menambahkan filter, ratelimit, DB, agen, dst. (lihat CLAUDE.md).
+// Alur pesan masuk (lihat CLAUDE.md).
+// Fase 2: simpan semua pesan ke DB + kirim realtime ke dashboard, catat pesan
+// pertama kontak baru, ping → pong. Fase berikutnya menambahkan filter,
+// ratelimit, agen, dst.
+import { BufferJSON } from 'baileys'
 import { config } from '../config.js'
 import { logger } from '../logger.js'
+import { bus } from '../events.js'
+import { upsertContact, insertMessage, getContact } from '../db/repo.js'
 import { sendText } from '../wa/send.js'
-import { markSeen, logRawFirstMessage } from '../wa/firstSeen.js'
+import { logRawFirstMessage } from '../wa/firstSeen.js'
+import { SENDER_BY_DIRECTION, messageTimestamp } from '../wa/message.js'
 
 const log = logger.child({ mod: 'router' })
 
@@ -18,23 +23,34 @@ export function attachRouter(wa) {
 }
 
 export async function handleMessage(wa, { msg, type, direction, identity, content }) {
-  const summary = {
-    type,
-    direction,
-    contact: identity.id,
-    phone: identity.phone,
-    msgId: msg.key.id,
-    contentType: content.type,
-    text: content.text.slice(0, 200)
-  }
+  const inbound = direction === 'inbound'
+  // Nama dari pushName hanya valid untuk pesan pelanggan (fromMe = nama kita sendiri).
+  const { contact, isNew } = upsertContact(identity, { name: inbound ? msg.pushName || null : null })
 
-  if (direction === 'outbound_bot') {
-    log.info(summary, 'pesan keluar (dari bot)')
-    return
-  }
+  const message = insertMessage({
+    contactId: contact.id,
+    waId: msg.key.id,
+    direction: inbound ? 'in' : 'out',
+    sender: SENDER_BY_DIRECTION[direction],
+    type: content.type,
+    text: content.text,
+    ts: messageTimestamp(msg),
+    status: inbound ? null : 'sent',
+    raw: isNew && inbound ? JSON.stringify(msg, BufferJSON.replacer) : null
+  })
+  // null = sudah tersimpan (mis. echo pesan yang dikirim lewat aplikasi ini).
+  if (!message) return
+
+  const summary = { type, direction, contactId: contact.id, phone: contact.phone, msgId: msg.key.id, contentType: content.type, text: content.text.slice(0, 200) }
+  bus.emit('message:new', { contact: getContact(contact.id), message })
+
   if (direction === 'outbound_human') {
     // Balasan yang diketik CS langsung dari HP. Fase 4: jadi bahan belajar.
     log.info(summary, 'pesan keluar (diketik manusia di HP)')
+    return
+  }
+  if (!inbound) {
+    log.info(summary, `pesan keluar (${direction === 'outbound_bot' ? 'dari bot' : 'dari dashboard'})`)
     return
   }
 
@@ -43,10 +59,10 @@ export async function handleMessage(wa, { msg, type, direction, identity, conten
   if (type !== 'notify') return
   log.info(summary, 'pesan masuk')
 
-  if (markSeen(identity)) {
+  if (isNew) {
     try {
       await logRawFirstMessage(msg, identity)
-      log.info({ contact: identity.id }, 'kontak baru, pesan mentah dicatat di raw-first-messages.log')
+      log.info({ contactId: contact.id }, 'kontak baru, pesan mentah dicatat di raw-first-messages.log')
     } catch (err) {
       log.error({ err }, 'gagal mencatat pesan pertama')
     }
@@ -54,7 +70,7 @@ export async function handleMessage(wa, { msg, type, direction, identity, conten
 
   if (config.pingPong && content.text.trim().toLowerCase() === 'ping') {
     try {
-      await sendText(wa.sock, identity.replyJid, 'pong')
+      await sendText(wa.sock, contact, 'pong', { sender: 'bot' })
     } catch (err) {
       log.error({ err: err?.message }, 'gagal membalas pong')
     }

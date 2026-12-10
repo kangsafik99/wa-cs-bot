@@ -13,7 +13,8 @@ import { config } from '../config.js'
 import { logger, baileysLogger } from '../logger.js'
 import { decideReconnect } from './reconnect.js'
 import { classifyDirection, extractContent, identityFromKey, enrichIdentity, isIgnoredJid } from './message.js'
-import { isBotSentId } from './send.js'
+import { getSentKind } from './send.js'
+import { bus } from '../events.js'
 
 const log = logger.child({ mod: 'wa' })
 
@@ -71,7 +72,13 @@ class WhatsAppClient extends EventEmitter {
   _setStatus(status) {
     if (this.status === status) return
     this.status = status
-    this.emit('status', this.getStatus())
+    this._emitStatus()
+  }
+
+  _emitStatus() {
+    const s = this.getStatus()
+    this.emit('status', s)
+    bus.emit('wa:status', s)
   }
 
   async start() {
@@ -124,7 +131,8 @@ class WhatsAppClient extends EventEmitter {
 
     if (qr) {
       this.lastQr = qr
-      this._setStatus('qr')
+      if (this.status === 'qr') this._emitStatus()
+      else this._setStatus('qr')
       this.emit('qr', qr)
       if (config.pairingNumber && !sock.authState.creds.registered) {
         await this._requestPairingCode(sock)
@@ -171,12 +179,26 @@ class WhatsAppClient extends EventEmitter {
     }
   }
 
+  /** Minta pairing code dari dashboard. Nomor: angka saja dengan kode negara. */
+  async requestPairing(phone) {
+    const number = String(phone || '').replace(/\D/g, '')
+    if (number.length < 8) throw new Error('Nomor tidak valid')
+    const sock = this.sock
+    if (!sock || this.status !== 'qr') throw new Error('Socket belum siap untuk pairing (tunggu status qr)')
+    if (sock.authState.creds.registered) throw new Error('Sudah terdaftar')
+    const code = await sock.requestPairingCode(number)
+    this.pairingCode = code
+    this._emitStatus()
+    return code
+  }
+
   async _requestPairingCode(sock) {
     if (this._pairingRequested) return
     this._pairingRequested = true
     try {
       const code = await sock.requestPairingCode(config.pairingNumber)
       this.pairingCode = code
+      this._emitStatus()
       this.emit('pairing-code', code)
       log.info(`Kode pairing: ${code}  (WhatsApp → Perangkat tertaut → Tautkan dengan nomor telepon)`)
     } catch (err) {
@@ -195,7 +217,7 @@ class WhatsAppClient extends EventEmitter {
         const content = extractContent(msg.message)
         if (!content.isChat) continue
 
-        const direction = classifyDirection(key, isBotSentId)
+        const direction = classifyDirection(key, getSentKind)
         let identity = identityFromKey(key)
         identity = await enrichIdentity(identity, sock.signalRepository?.lidMapping)
 

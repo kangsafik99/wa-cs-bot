@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WA CS Bot</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <div class="layout">
+    <nav class="sidebar">
+      <div class="brand">WA CS Bot</div>
+      <a href="#/chat" data-page="chat">💬 Chat</a>
+      <a href="#/koneksi" data-page="koneksi">📱 Koneksi WA <span class="dot" id="nav-wa-dot"></span></a>
+      <a href="#/pengaturan" data-page="pengaturan">⚙️ Pengaturan</a>
+      <div class="spacer"></div>
+      <button class="btn ghost" id="btn-logout">Keluar</button>
+    </nav>
+
+    <main class="content">
+      <header class="stats" id="stats">
+        <div><span id="stat-today">–</span><small>pesan masuk hari ini</small></div>
+        <div><span id="stat-contacts">–</span><small>kontak</small></div>
+        <div><span id="stat-human">–</span><small>chat mode human</small></div>
+        <div><span id="stat-wa">–</span><small>status WhatsApp</small></div>
+      </header>
+
+      <!-- Halaman Chat -->
+      <section class="page" id="page-chat">
+        <div class="chat-layout">
+          <aside class="chat-list">
+            <input type="search" id="chat-search" placeholder="Cari nama, nomor, atau pesan…">
+            <ul id="chat-items"></ul>
+          </aside>
+          <div class="conversation" id="conversation">
+            <div class="empty" id="conv-empty">Pilih chat di sebelah kiri.</div>
+            <div class="conv-inner" id="conv-inner" hidden>
+              <header class="conv-header">
+                <div>
+                  <strong id="conv-name"></strong>
+                  <div class="muted" id="conv-phone"></div>
+                </div>
+                <div id="conv-badges"></div>
+              </header>
+              <div class="messages" id="messages"></div>
+              <form class="composer" id="composer">
+                <textarea id="composer-text" rows="2" placeholder="Tulis balasan… (Enter kirim, Shift+Enter baris baru)"></textarea>
+                <button type="submit" class="btn primary">Kirim</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Halaman Koneksi WA -->
+      <section class="page" id="page-koneksi" hidden>
+        <div class="card">
+          <h2>Koneksi WhatsApp</h2>
+          <p>Status: <b id="wa-status">–</b> <span class="muted" id="wa-me"></span></p>
+          <p class="error" id="wa-error" hidden></p>
+          <div id="wa-login" hidden>
+            <div class="login-methods">
+              <div>
+                <h3>Scan QR</h3>
+                <p class="muted">WhatsApp → Perangkat tertaut → Tautkan perangkat.</p>
+                <img id="wa-qr" alt="QR WhatsApp">
+              </div>
+              <div>
+                <h3>Atau pakai pairing code</h3>
+                <p class="muted">Masukkan nomor bisnis (angka saja dengan kode negara, mis. 6281234567890), lalu di HP pilih “Tautkan dengan nomor telepon”.</p>
+                <form id="pairing-form" class="row">
+                  <input id="pairing-phone" inputmode="numeric" placeholder="62812…">
+                  <button class="btn" type="submit">Minta kode</button>
+                </form>
+                <p class="pairing-code" id="pairing-code"></p>
+              </div>
+            </div>
+          </div>
+          <div class="row actions">
+            <button class="btn" id="btn-wa-restart">Restart sesi</button>
+            <button class="btn danger" id="btn-wa-logout">Logout WhatsApp</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Halaman Pengaturan -->
+      <section class="page" id="page-pengaturan" hidden>
+        <div class="card narrow">
+          <h2>Ganti password dashboard</h2>
+          <form id="password-form">
+            <label>Password lama<input type="password" id="pw-current" autocomplete="current-password" required></label>
+            <label>Password baru (min. 8 karakter)<input type="password" id="pw-next" autocomplete="new-password" minlength="8" required></label>
+            <p class="error" id="pw-error" hidden></p>
+            <button class="btn primary" type="submit">Simpan</button>
+          </form>
+          <p class="muted">Pengaturan lain (AI, mode agen, Telegram, CAPI, dll.) menyusul di fase berikutnya.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/assets/app.js"></script>
+</body>
+</html>

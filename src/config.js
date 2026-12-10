@@ -19,7 +19,6 @@ export const config = {
   dataDir: DATA_DIR,
   authDir: path.join(DATA_DIR, 'auth'),
   rawFirstMessagesLog: path.join(DATA_DIR, 'raw-first-messages.log'),
-  seenContactsFile: path.join(DATA_DIR, 'seen-contacts.json'),
   // Nomor untuk pairing code (angka saja, dengan kode negara). Kosong = pakai QR.
   pairingNumber: (process.env.PAIRING_NUMBER || '').replace(/\D/g, ''),
   // Fase 1: balas "ping" dengan "pong" untuk tes koneksi.

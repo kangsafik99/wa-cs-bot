@@ -11,6 +11,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 COPY src ./src
+COPY public ./public
 
 # data/ (DB, sesi WA, upload) wajib di-mount sebagai volume persisten.
 # Proses tetap jalan sebagai root karena volume Easypanel biasanya dimiliki root,

@@ -1,37 +1,45 @@
-// Kirim pesan dari bot: status "sedang mengetik", jeda acak, dan pencatatan
-// ID pesan supaya echo `fromMe`-nya bisa dibedakan dari pesan yang diketik CS di HP.
+// Kirim pesan keluar: status "sedang mengetik", jeda acak, pencatatan ID pesan
+// (supaya echo `fromMe`-nya bisa dibedakan dari pesan yang diketik CS di HP),
+// dan penyimpanan ke DB.
 import { generateMessageIDV2 } from 'baileys'
 import { logger } from '../logger.js'
+import { bus } from '../events.js'
+import { insertMessage, setMessageStatus, getContact, findOutgoingSender } from '../db/repo.js'
 
 const MAX_IDS = 5000
-// Fase 1: disimpan di memori. Mulai fase 2 juga tercatat di DB (tabel messages).
-const botSentIds = new Map()
+// Cache memori: ID pesan → pengirim ('bot' | 'human_dashboard').
+// Setelah restart, cadangannya adalah tabel messages (findOutgoingSender).
+const sentIds = new Map()
 
-export function rememberBotId(id) {
-  botSentIds.set(id, Date.now())
-  if (botSentIds.size > MAX_IDS) {
-    // Hapus yang paling lama (Map menjaga urutan insert).
-    const oldest = botSentIds.keys().next().value
-    botSentIds.delete(oldest)
-  }
+export function rememberSentId(id, sender = 'bot') {
+  sentIds.set(id, sender)
+  if (sentIds.size > MAX_IDS) sentIds.delete(sentIds.keys().next().value)
 }
 
-export function isBotSentId(id) {
-  return Boolean(id) && botSentIds.has(id)
+/** Pengirim pesan keluar yang dikirim lewat aplikasi ini, atau null jika bukan. */
+export function getSentKind(id) {
+  if (!id) return null
+  if (sentIds.has(id)) return sentIds.get(id)
+  try {
+    return findOutgoingSender(id)
+  } catch {
+    return null
+  }
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const randomDelay = (min = 1000, max = 3000) => min + Math.floor(Math.random() * (max - min))
 
 /**
- * Kirim teks ke pelanggan.
+ * Kirim teks ke kontak dan simpan ke DB.
  * @param {import('baileys').WASocket} sock
- * @param {string} jid JID tujuan (pakai `replyJid` dari identitas kontak)
+ * @param {object} contact baris tabel contacts
  * @param {string} text
- * @param {{typing?: boolean}} [opts]
+ * @param {{typing?: boolean, sender?: 'bot'|'human_dashboard'}} [opts]
  */
-export async function sendText(sock, jid, text, { typing = true } = {}) {
-  if (!sock) throw new Error('Socket WhatsApp belum siap')
+export async function sendText(sock, contact, text, { typing = true, sender = 'bot' } = {}) {
+  if (!sock) throw new Error('WhatsApp belum terhubung')
+  const jid = contact.reply_jid
   if (typing) {
     try {
       await sock.sendPresenceUpdate('composing', jid)
@@ -44,8 +52,32 @@ export async function sendText(sock, jid, text, { typing = true } = {}) {
   // ID dibuat dan dicatat SEBELUM mengirim, karena Baileys bisa memancarkan
   // event upsert untuk pesan sendiri sebelum sendMessage selesai.
   const messageId = generateMessageIDV2(sock.user?.id)
-  rememberBotId(messageId)
-  const sent = await sock.sendMessage(jid, { text }, { messageId })
-  if (sent?.key?.id && sent.key.id !== messageId) rememberBotId(sent.key.id)
-  return sent
+  rememberSentId(messageId, sender)
+  const row = insertMessage({
+    contactId: contact.id,
+    waId: messageId,
+    direction: 'out',
+    sender,
+    type: 'conversation',
+    text,
+    status: 'pending'
+  })
+  if (row) bus.emit('message:new', { contact: getContact(contact.id), message: row })
+
+  try {
+    const sent = await sock.sendMessage(jid, { text }, { messageId })
+    if (sent?.key?.id && sent.key.id !== messageId) rememberSentId(sent.key.id, sender)
+    logger.info({ mod: 'send', contactId: contact.id, sender, msgId: messageId, text: text.slice(0, 200) }, `pesan keluar terkirim (${sender === 'bot' ? 'dari bot' : 'dari dashboard'})`)
+    if (row) {
+      setMessageStatus(row.id, 'sent', sent?.key?.id)
+      bus.emit('message:update', { contactId: contact.id, message: { ...row, status: 'sent' } })
+    }
+    return sent
+  } catch (err) {
+    if (row) {
+      setMessageStatus(row.id, 'failed')
+      bus.emit('message:update', { contactId: contact.id, message: { ...row, status: 'failed' } })
+    }
+    throw err
+  }
 }

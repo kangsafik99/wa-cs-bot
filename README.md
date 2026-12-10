@@ -3,9 +3,12 @@
 Agen AI customer service WhatsApp untuk bisnis sendiri (Baileys v7, Node.js).
 Spesifikasi lengkap dan urutan fase ada di [CLAUDE.md](CLAUDE.md).
 
-**Status: Fase 1 (Bot hidup).** Koneksi WhatsApp (QR atau pairing code), reconnect otomatis,
-ping → pong, pemisahan pesan `fromMe` dari HP vs dari bot, log pesan mentah kontak baru,
-`/health`, dan Dockerfile. Dashboard menyusul di fase 2.
+**Status: Fase 2 (Dashboard dasar).**
+- Fase 1: koneksi WhatsApp (QR atau pairing code), reconnect otomatis, ping → pong, pemisahan
+  pesan `fromMe` dari HP vs dari bot, log pesan mentah kontak baru, `/health`, Dockerfile.
+- Fase 2: login dashboard (bcrypt + sesi di SQLite), halaman Koneksi WA (QR, pairing code,
+  restart, logout), daftar chat realtime (Socket.IO), tampilan percakapan, balas manual, dan semua
+  pesan tersimpan di `data/bot.db`.
 
 ## Jalankan lokal
 
@@ -27,7 +30,11 @@ QR muncul di terminal. Di HP buka **WhatsApp → Perangkat tertaut → Tautkan p
 Jika ingin login dengan pairing code, isi `PAIRING_NUMBER` di `.env` (contoh `6281234567890`).
 Kode 8 digit akan muncul di log, lalu masukkan di **Tautkan dengan nomor telepon**.
 
-Saat berjalan, QR juga bisa dibuka sebagai gambar di `http://localhost:3000/qr` (otomatis refresh).
+Dashboard: buka `http://localhost:3000`, lalu masuk dengan `ADMIN_PASSWORD`. Halaman **Koneksi WA**
+menampilkan QR, pairing code, serta tombol restart dan logout sesi.
+
+`ADMIN_PASSWORD` hanya dipakai saat aplikasi pertama kali jalan. Setelah itu, password disimpan
+(dalam bentuk hash bcrypt) di DB dan bisa diganti dari halaman **Pengaturan**.
 
 Tes:
 
@@ -41,10 +48,19 @@ npm test
 2. **Mounts**: tambahkan volume dengan mount path `/app/data`. Tanpa volume ini,
    sesi WA hilang dan Anda harus scan QR lagi setiap kali redeploy.
 3. **Environment**: salin dari `.env.example` (minimal `PORT=3000`, `TZ=Asia/Jakarta`).
-   Untuk login QR, buka `https://domain-anda/qr`. Aktifkan **Basic Auth** di Easypanel supaya halaman ini tidak bisa dibuka orang lain.
-   QR di log juga bisa dipakai, tapi kadang terpotong di tampilan log.
+   Isi juga `ADMIN_PASSWORD` dan `SESSION_SECRET` (string acak panjang).
 4. **Domains**: arahkan domain ke port `3000` (HTTPS otomatis). Cek `https://domain-anda/health`.
-5. Deploy, lalu buka **Logs**.
+5. Deploy, buka domain, masuk dengan `ADMIN_PASSWORD`, lalu hubungkan WhatsApp dari halaman **Koneksi WA**.
+
+## Checklist uji Fase 2
+
+- [ ] Halaman `/` mengarah ke login. Password salah ditolak, password benar masuk.
+- [ ] Halaman **Koneksi WA** menampilkan status "Terhubung" beserta nomornya.
+- [ ] Pesan masuk muncul di daftar chat **tanpa refresh**, lengkap dengan badge jumlah belum dibaca.
+- [ ] Balas dari kolom dashboard. Pesan sampai di HP pelanggan dan berlabel "👤 Dashboard".
+- [ ] Balas langsung dari HP bisnis. Pesan muncul di dashboard dengan label "📱 HP".
+- [ ] Ganti password di **Pengaturan**, lalu masuk dengan password baru.
+- [ ] Redeploy. Chat lama masih ada, dan WhatsApp tersambung lagi tanpa scan ulang.
 
 ## Checklist uji Fase 1
 

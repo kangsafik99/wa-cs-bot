@@ -1,8 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { classifyDirection, extractContent, identityFromKey, enrichIdentity, isIgnoredJid, extractContextInfo } from '../src/wa/message.js'
+import { classifyDirection, extractContent, identityFromKey, enrichIdentity, isIgnoredJid, extractContextInfo, messageTimestamp } from '../src/wa/message.js'
 import { decideReconnect } from '../src/wa/reconnect.js'
-import { rememberBotId, isBotSentId } from '../src/wa/send.js'
 
 test('isIgnoredJid: grup, status, broadcast, newsletter diabaikan; chat pribadi tidak', () => {
   assert.equal(isIgnoredJid('123456789-123345@g.us'), true)
@@ -48,12 +47,19 @@ test('enrichIdentity: error pemetaan tidak membuat gagal', async () => {
   assert.equal(id.id, '628111@s.whatsapp.net')
 })
 
-test('classifyDirection: masuk / dari bot / dari manusia di HP', () => {
-  rememberBotId('BOT123')
-  const isBot = (id) => isBotSentId(id)
-  assert.equal(classifyDirection({ fromMe: false, id: 'A' }, isBot), 'inbound')
-  assert.equal(classifyDirection({ fromMe: true, id: 'BOT123' }, isBot), 'outbound_bot')
-  assert.equal(classifyDirection({ fromMe: true, id: 'HP456' }, isBot), 'outbound_human')
+test('classifyDirection: masuk / dari bot / dari dashboard / dari manusia di HP', () => {
+  const kinds = { BOT1: 'bot', DASH1: 'human_dashboard' }
+  const getKind = (id) => kinds[id] || null
+  assert.equal(classifyDirection({ fromMe: false, id: 'A' }, getKind), 'inbound')
+  assert.equal(classifyDirection({ fromMe: true, id: 'BOT1' }, getKind), 'outbound_bot')
+  assert.equal(classifyDirection({ fromMe: true, id: 'DASH1' }, getKind), 'outbound_dashboard')
+  assert.equal(classifyDirection({ fromMe: true, id: 'HP456' }, getKind), 'outbound_human')
+})
+
+test('messageTimestamp: number, Long, dan kosong', () => {
+  assert.equal(messageTimestamp({ messageTimestamp: 1700000000 }), 1700000000)
+  assert.equal(messageTimestamp({ messageTimestamp: { low: 1700000001, high: 0, toNumber: () => 1700000001 } }), 1700000001)
+  assert.ok(messageTimestamp({}) > 1700000000)
 })
 
 test('extractContent: berbagai jenis pesan', () => {

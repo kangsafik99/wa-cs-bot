@@ -127,13 +127,34 @@ export function extractContent(message) {
 
 /**
  * Arah pesan:
- * - `inbound`        : dari pelanggan
- * - `outbound_bot`   : dikirim oleh bot ini (ID-nya tercatat saat mengirim)
- * - `outbound_human` : `fromMe` tapi bukan dari bot, yaitu diketik CS di HP/WA lain
+ * - `inbound`            : dari pelanggan
+ * - `outbound_bot`       : dikirim agen/bot lewat aplikasi ini
+ * - `outbound_dashboard` : diketik admin di dashboard, dikirim lewat aplikasi ini
+ * - `outbound_human`     : `fromMe` yang tidak dikirim aplikasi ini, yaitu diketik CS di HP/WA lain
+ * @param {(id: string) => string|null} getSentKind mengembalikan 'bot' | 'human_dashboard' | null
  */
-export function classifyDirection(key, isBotSentId) {
+export function classifyDirection(key, getSentKind) {
   if (!key?.fromMe) return 'inbound'
-  return isBotSentId(key.id) ? 'outbound_bot' : 'outbound_human'
+  const kind = getSentKind(key.id)
+  if (kind === 'bot') return 'outbound_bot'
+  if (kind === 'human_dashboard') return 'outbound_dashboard'
+  return 'outbound_human'
+}
+
+/** Pengirim (kolom messages.sender) untuk setiap arah. */
+export const SENDER_BY_DIRECTION = {
+  inbound: 'customer',
+  outbound_bot: 'bot',
+  outbound_dashboard: 'human_dashboard',
+  outbound_human: 'human_phone'
+}
+
+/** Timestamp pesan Baileys (number atau Long) → detik. */
+export function messageTimestamp(msg) {
+  const t = msg?.messageTimestamp
+  if (t == null) return Math.floor(Date.now() / 1000)
+  if (typeof t === 'object') return typeof t.toNumber === 'function' ? t.toNumber() : Number(t.low ?? t)
+  return Number(t)
 }
 
 /** Ambil metadata konteks (termasuk calon metadata iklan) dari konten pesan. */
