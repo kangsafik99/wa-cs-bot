@@ -27,6 +27,8 @@ QR muncul di terminal. Di HP buka **WhatsApp → Perangkat tertaut → Tautkan p
 Jika ingin login dengan pairing code, isi `PAIRING_NUMBER` di `.env` (contoh `6281234567890`).
 Kode 8 digit akan muncul di log, lalu masukkan di **Tautkan dengan nomor telepon**.
 
+Saat berjalan, QR juga bisa dibuka sebagai gambar di `http://localhost:3000/qr` (otomatis refresh).
+
 Tes:
 
 ```bash
@@ -39,7 +41,7 @@ npm test
 2. **Mounts**: tambahkan volume dengan mount path `/app/data`. Tanpa volume ini,
    sesi WA hilang dan Anda harus scan QR lagi setiap kali redeploy.
 3. **Environment**: salin dari `.env.example` (minimal `PORT=3000`, `TZ=Asia/Jakarta`).
-   Untuk fase 1, cara termudah adalah mengisi `PAIRING_NUMBER`, lalu membaca kode pairing di tab **Logs**.
+   Untuk login QR, buka `https://domain-anda/qr`. Aktifkan **Basic Auth** di Easypanel supaya halaman ini tidak bisa dibuka orang lain.
    QR di log juga bisa dipakai, tapi kadang terpotong di tampilan log.
 4. **Domains**: arahkan domain ke port `3000` (HTTPS otomatis). Cek `https://domain-anda/health`.
 5. Deploy, lalu buka **Logs**.
