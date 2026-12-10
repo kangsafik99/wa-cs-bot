@@ -5,7 +5,7 @@ import { logger } from './logger.js'
 import { waStatusForClient } from './routes/api.js'
 
 export function attachSocket(httpServer, sessionMiddleware) {
-  const io = new Server(httpServer, { serveClient: true })
+  const io = new Server(httpServer, { serveClient: false })
 
   // Pakai sesi express yang sama untuk autentikasi socket.
   io.engine.use(sessionMiddleware)

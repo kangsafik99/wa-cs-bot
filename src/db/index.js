@@ -55,6 +55,19 @@ const MIGRATIONS = [
     expires INTEGER NOT NULL,
     data    TEXT NOT NULL
   );
+  `,
+  // 2: antrian inbox & waktu tunggu (fase 2, dashboard React)
+  `
+  ALTER TABLE contacts ADD COLUMN last_direction TEXT;     -- in | out (pesan terakhir)
+  ALTER TABLE contacts ADD COLUMN waiting_since INTEGER;   -- ts pesan pelanggan pertama yang belum dibalas
+  UPDATE contacts SET last_direction = (
+    SELECT direction FROM messages m WHERE m.contact_id = contacts.id ORDER BY ts DESC, id DESC LIMIT 1
+  );
+  UPDATE contacts SET waiting_since = (
+    SELECT MIN(ts) FROM messages m WHERE m.contact_id = contacts.id AND m.direction = 'in'
+      AND m.ts >= COALESCE((SELECT MAX(ts) FROM messages o WHERE o.contact_id = contacts.id AND o.direction = 'out'), 0)
+  ) WHERE last_direction = 'in';
+  CREATE INDEX idx_contacts_waiting ON contacts(last_direction, waiting_since);
   `
 ]
 

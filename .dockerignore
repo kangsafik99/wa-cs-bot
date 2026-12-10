@@ -4,3 +4,5 @@ data
 .git
 test
 *.log
+web/node_modules
+web/dist

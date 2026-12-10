@@ -55,6 +55,11 @@ test('insertMessage: duplikat (wa_id sama) diabaikan, preview & unread diperbaru
   assert.equal(row.last_message, 'pong')
   markRead(c.id)
   assert.equal(getContact(c.id).unread, 0)
+  // Balasan CS dari HP menandai chat sudah dibaca.
+  insertMessage({ contactId: c.id, waId: 'Z', direction: 'in', sender: 'customer', text: 'kak?', ts: 12 })
+  assert.equal(getContact(c.id).unread, 1)
+  insertMessage({ contactId: c.id, waId: 'W', direction: 'out', sender: 'human_phone', text: 'pong', ts: 13 })
+  assert.equal(getContact(c.id).unread, 0)
   assert.equal(listChats({ search: 'pong' }).length, 1)
   assert.equal(listChats({ search: 'tidakada' }).length, 0)
 })
@@ -75,4 +80,43 @@ test('settings: simpan dan baca JSON', () => {
   assert.equal(getSetting('x', 'def'), 'def')
   setSetting('x', { a: 1 })
   assert.deepEqual(getSetting('x'), { a: 1 })
+})
+
+test('waktu tunggu: dihitung dari pesan pelanggan pertama yang belum dibalas', async () => {
+  const { getQueueCounts } = await import('../src/db/repo.js')
+  const c = upsertContact(pnOnly).contact
+  insertMessage({ contactId: c.id, waId: 'A', direction: 'in', sender: 'customer', text: 'halo', ts: 100 })
+  insertMessage({ contactId: c.id, waId: 'B', direction: 'in', sender: 'customer', text: 'kak?', ts: 160 })
+  let k = getContact(c.id)
+  assert.equal(k.last_direction, 'in')
+  assert.equal(k.waiting_since, 100)
+  assert.equal(getQueueCounts().perlu_dibalas, 1)
+
+  insertMessage({ contactId: c.id, waId: 'C', direction: 'out', sender: 'human_phone', text: 'iya kak', ts: 200 })
+  k = getContact(c.id)
+  assert.equal(k.last_direction, 'out')
+  assert.equal(k.waiting_since, null)
+  assert.equal(getQueueCounts().perlu_dibalas, 0)
+  assert.equal(getQueueCounts().selesai, 1)
+
+  // Pesan lama (mis. history sync) tidak mengubah status terakhir.
+  insertMessage({ contactId: c.id, waId: 'OLD', direction: 'in', sender: 'customer', text: 'lama', ts: 50 })
+  k = getContact(c.id)
+  assert.equal(k.last_direction, 'out')
+  assert.equal(k.last_message, 'iya kak')
+  assert.equal(k.waiting_since, null)
+})
+
+test('listChats: filter antrian dan urutan terlama', async () => {
+  const { setContactStatus } = await import('../src/db/repo.js')
+  const a = upsertContact(pnOnly).contact
+  const b = upsertContact(lidOnly).contact
+  insertMessage({ contactId: a.id, waId: 'A', direction: 'in', sender: 'customer', text: 'a', ts: 300 })
+  insertMessage({ contactId: b.id, waId: 'B', direction: 'in', sender: 'customer', text: 'b', ts: 100 })
+  assert.deepEqual(listChats({ queue: 'perlu_dibalas', sort: 'terlama' }).map((c) => c.id), [b.id, a.id])
+  assert.deepEqual(listChats({ queue: 'perlu_dibalas' }).map((c) => c.id), [a.id, b.id])
+  setContactStatus(b.id, 'human')
+  assert.deepEqual(listChats({ queue: 'human' }).map((c) => c.id), [b.id])
+  assert.deepEqual(listChats({ queue: 'agent' }).map((c) => c.id), [a.id])
+  assert.throws(() => setContactStatus(a.id, 'robot'))
 })

@@ -1,0 +1,85 @@
+// Socket.IO: event realtime dari backend → cache TanStack Query.
+import { useEffect, useState } from 'react'
+import { io, type Socket } from 'socket.io-client'
+import { useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { qk } from './queries'
+import type { ChatDetail, Contact, Message, WaInfo } from './types'
+
+function upsertMessage(qc: QueryClient, contactId: number, message: Message, contact?: Contact) {
+  qc.setQueryData<ChatDetail>(qk.chat(contactId), (old) => {
+    if (!old) return old
+    const i = old.messages.findIndex((m) => m.id === message.id)
+    const messages = i >= 0 ? old.messages.map((m, j) => (j === i ? { ...m, ...message } : m)) : [...old.messages, message]
+    return {
+      ...old,
+      contact: contact ?? old.contact,
+      messageCount: i >= 0 ? old.messageCount : old.messageCount + 1,
+      messages,
+    }
+  })
+}
+
+/** Sambungkan socket selama komponen terpasang. Mengembalikan status koneksi socket. */
+export function useRealtime() {
+  const qc = useQueryClient()
+  const [connected, setConnected] = useState(false)
+
+  useEffect(() => {
+    const socket: Socket = io({ withCredentials: true, transports: ['websocket', 'polling'] })
+    // Banyak event bisa datang beruntun; segarkan daftar chat paling sering tiap 400 ms.
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const refreshLists = () => {
+      if (timer) return
+      timer = setTimeout(() => {
+        timer = null
+        qc.invalidateQueries({ queryKey: ['chats'] })
+        qc.invalidateQueries({ queryKey: qk.queues })
+        qc.invalidateQueries({ queryKey: qk.stats })
+      }, 400)
+    }
+
+    socket.on('connect', () => {
+      setConnected(true)
+      // Setelah putus-sambung, pastikan tidak ada event yang terlewat.
+      qc.invalidateQueries()
+    })
+    socket.on('disconnect', () => setConnected(false))
+    socket.on('connect_error', (err) => {
+      setConnected(false)
+      if (err.message === 'unauthorized') qc.setQueryData(qk.me, { authed: false })
+    })
+    socket.on('wa:status', (s: WaInfo) => {
+      qc.setQueryData(qk.wa, s)
+      qc.setQueryData(qk.overview, (old: object | undefined) => (old ? { ...old, wa: s.status } : old))
+    })
+    socket.on('message:new', ({ contact, message }: { contact: Contact; message: Message }) => {
+      upsertMessage(qc, contact.id, message, contact)
+      refreshLists()
+    })
+    socket.on('message:update', ({ contactId, message }: { contactId: number; message: Message }) => {
+      upsertMessage(qc, contactId, message)
+    })
+    socket.on('contact:update', ({ contact }: { contact: Contact }) => {
+      if (!contact) return
+      qc.setQueryData<ChatDetail>(qk.chat(contact.id), (old) => (old ? { ...old, contact } : old))
+      refreshLists()
+    })
+
+    return () => {
+      if (timer) clearTimeout(timer)
+      socket.close()
+    }
+  }, [qc])
+
+  return connected
+}
+
+/** Detak waktu (default tiap 30 dtk) agar label "menunggu X mnt" ikut berjalan. */
+export function useNow(intervalMs = 30_000) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), intervalMs)
+    return () => clearInterval(t)
+  }, [intervalMs])
+  return now
+}

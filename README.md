@@ -6,9 +6,12 @@ Spesifikasi lengkap dan urutan fase ada di [CLAUDE.md](CLAUDE.md).
 **Status: Fase 2 (Dashboard dasar).**
 - Fase 1: koneksi WhatsApp (QR atau pairing code), reconnect otomatis, ping → pong, pemisahan
   pesan `fromMe` dari HP vs dari bot, log pesan mentah kontak baru, `/health`, Dockerfile.
-- Fase 2: login dashboard (bcrypt + sesi di SQLite), halaman Koneksi WA (QR, pairing code,
-  restart, logout), daftar chat realtime (Socket.IO), tampilan percakapan, balas manual, dan semua
-  pesan tersimpan di `data/bot.db`.
+- Fase 2: dashboard **React + Vite + TypeScript + Tailwind + shadcn/ui** di `web/`, mengikuti kanvas
+  acuan: login (bcrypt + sesi di SQLite), rail navigasi + header status (WA, mode agen, AI), inbox
+  realtime (antrian, daftar chat dengan waktu tunggu, percakapan, info kontak), balas manual, ambil
+  alih/kembalikan ke agen, koneksi WA (QR, pairing code, restart, logout) di Pengaturan, ganti
+  password. Halaman yang fiturnya belum dibangun tampil sebagai kerangka. Semua pesan tersimpan di
+  `data/bot.db`.
 
 ## Jalankan lokal
 
@@ -19,18 +22,35 @@ npm install
 ```
 
 ```bash
+npm --prefix web install
+```
+
+```bash
 cp .env.example .env
+```
+
+Build dashboard sekali, lalu jalankan server:
+
+```bash
+npm run build
 ```
 
 ```bash
 npm start
 ```
 
+Saat mengembangkan dashboard, jalankan backend (`npm start`) dan dev server Vite bersamaan. Vite
+(port 5173) mem-proxy `/api` dan `/socket.io` ke backend di port 3000:
+
+```bash
+npm run dev:web
+```
+
 QR muncul di terminal. Di HP buka **WhatsApp → Perangkat tertaut → Tautkan perangkat**, lalu scan.
 Jika ingin login dengan pairing code, isi `PAIRING_NUMBER` di `.env` (contoh `6281234567890`).
 Kode 8 digit akan muncul di log, lalu masukkan di **Tautkan dengan nomor telepon**.
 
-Dashboard: buka `http://localhost:3000`, lalu masuk dengan `ADMIN_PASSWORD`. Halaman **Koneksi WA**
+Dashboard: buka `http://localhost:3000`, lalu masuk dengan `ADMIN_PASSWORD`. Halaman **Pengaturan**
 menampilkan QR, pairing code, serta tombol restart dan logout sesi.
 
 `ADMIN_PASSWORD` hanya dipakai saat aplikasi pertama kali jalan. Setelah itu, password disimpan
@@ -44,21 +64,27 @@ npm test
 
 ## Deploy di Easypanel
 
-1. Buat **App** baru, sumber **GitHub** → repo ini, build method **Dockerfile**.
+1. Buat **App** baru, sumber **GitHub** → repo ini, build method **Dockerfile** (multi-stage: dashboard
+   di-build di dalam image, tidak perlu build manual).
 2. **Mounts**: tambahkan volume dengan mount path `/app/data`. Tanpa volume ini,
    sesi WA hilang dan Anda harus scan QR lagi setiap kali redeploy.
 3. **Environment**: salin dari `.env.example` (minimal `PORT=3000`, `TZ=Asia/Jakarta`).
    Isi juga `ADMIN_PASSWORD` dan `SESSION_SECRET` (string acak panjang).
 4. **Domains**: arahkan domain ke port `3000` (HTTPS otomatis). Cek `https://domain-anda/health`.
-5. Deploy, buka domain, masuk dengan `ADMIN_PASSWORD`, lalu hubungkan WhatsApp dari halaman **Koneksi WA**.
+5. Deploy, buka domain, masuk dengan `ADMIN_PASSWORD`, lalu hubungkan WhatsApp dari halaman **Pengaturan**.
 
 ## Checklist uji Fase 2
 
-- [ ] Halaman `/` mengarah ke login. Password salah ditolak, password benar masuk.
-- [ ] Halaman **Koneksi WA** menampilkan status "Terhubung" beserta nomornya.
-- [ ] Pesan masuk muncul di daftar chat **tanpa refresh**, lengkap dengan badge jumlah belum dibaca.
-- [ ] Balas dari kolom dashboard. Pesan sampai di HP pelanggan dan berlabel "👤 Dashboard".
-- [ ] Balas langsung dari HP bisnis. Pesan muncul di dashboard dengan label "📱 HP".
+- [ ] Membuka `/inbox` tanpa login diarahkan ke halaman login. Password salah ditolak, password benar
+      masuk ke Inbox.
+- [ ] Header menampilkan "WhatsApp terhubung", "Mode agen: Belajar", dan status AI.
+- [ ] Pesan masuk muncul di daftar chat **tanpa refresh**, dengan badge belum dibaca dan waktu tunggu
+      (abu-abu < 5 mnt, oranye 5–29 mnt, merah ≥ 30 mnt).
+- [ ] Antrian **Perlu dibalas** hanya berisi chat yang pesan terakhirnya dari pelanggan, urut terlama.
+- [ ] Balas dari kolom dashboard. Pesan sampai di HP pelanggan dan berlabel "Admin (dashboard)".
+- [ ] Balas langsung dari HP bisnis. Pesan muncul di dashboard dengan label "Admin (dari HP)".
+- [ ] **Ambil alih** memberi badge "Manusia" di daftar chat; **Kembalikan ke agen** menghapusnya.
+- [ ] Di HP (layar kecil), daftar chat dan percakapan tampil bergantian, tidak terpotong.
 - [ ] Ganti password di **Pengaturan**, lalu masuk dengan password baru.
 - [ ] Redeploy. Chat lama masih ada, dan WhatsApp tersambung lagi tanpa scan ulang.
 

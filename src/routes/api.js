@@ -2,7 +2,9 @@ import { Router } from 'express'
 import QRCode from 'qrcode'
 import { wa } from '../wa/client.js'
 import { sendText } from '../wa/send.js'
-import { listChats, listMessages, getContact, markRead, getStats } from '../db/repo.js'
+import {
+  listChats, listMessages, getContact, markRead, getStats, getQueueCounts, setContactStatus, countMessages, getSetting, QUEUE_FILTERS
+} from '../db/repo.js'
 import { bus } from '../events.js'
 import { logger } from '../logger.js'
 
@@ -53,14 +55,25 @@ apiRouter.post('/wa/logout', asyncRoute(async (req, res) => {
 
 // ---------- chat ----------
 apiRouter.get('/chats', asyncRoute(async (req, res) => {
-  res.json(listChats({ search: String(req.query.search || ''), limit: Math.min(500, Number(req.query.limit) || 200) }))
+  const queue = String(req.query.queue || 'semua')
+  if (!(queue in QUEUE_FILTERS)) return res.status(400).json({ error: 'Antrian tidak dikenal' })
+  res.json(
+    listChats({
+      search: String(req.query.search || ''),
+      queue,
+      sort: req.query.sort === 'terlama' ? 'terlama' : 'terbaru',
+      limit: Math.min(500, Number(req.query.limit) || 200)
+    })
+  )
 }))
+
+apiRouter.get('/queues', asyncRoute(async (req, res) => res.json(getQueueCounts())))
 
 apiRouter.get('/chats/:id', asyncRoute(async (req, res) => {
   const contact = getContact(Number(req.params.id))
   if (!contact) return res.status(404).json({ error: 'Kontak tidak ditemukan' })
   const before = req.query.before ? Number(req.query.before) : null
-  res.json({ contact, messages: listMessages(contact.id, { before, limit: Math.min(200, Number(req.query.limit) || 50) }) })
+  res.json({ contact, messageCount: countMessages(contact.id), messages: listMessages(contact.id, { before, limit: Math.min(200, Number(req.query.limit) || 50) }) })
 }))
 
 apiRouter.post('/chats/:id/read', asyncRoute(async (req, res) => {
@@ -80,6 +93,25 @@ apiRouter.post('/chats/:id/send', asyncRoute(async (req, res) => {
   // Balasan manual admin: tanpa jeda mengetik, tercatat sebagai human_dashboard.
   await sendText(wa.sock, contact, text, { typing: false, sender: 'human_dashboard' })
   res.json({ ok: true })
+}))
+
+// Ambil alih / kembalikan ke agen. Logika handover lengkap (timeout, notifikasi) di fase 6.
+apiRouter.post('/chats/:id/status', asyncRoute(async (req, res) => {
+  const id = Number(req.params.id)
+  if (!getContact(id)) return res.status(404).json({ error: 'Kontak tidak ditemukan' })
+  const contact = setContactStatus(id, String(req.body?.status || ''))
+  bus.emit('contact:update', { contact })
+  res.json({ contact })
+}))
+
+// ---------- ringkasan status (header dashboard) ----------
+apiRouter.get('/overview', asyncRoute(async (req, res) => {
+  res.json({
+    wa: wa.getStatus().status,
+    // Mode agen & provider AI baru aktif di fase 3–6; default sesuai spesifikasi.
+    agentMode: getSetting('agent_mode', 'belajar'),
+    ai: { configured: false, provider: null, healthy: null }
+  })
 }))
 
 // ---------- statistik ----------

@@ -5,7 +5,14 @@ Bahasa UI dan balasan default: **Bahasa Indonesia**.
 
 ## Keputusan yang sudah final
 
-- **Stack:** Node.js 20+ (LTS), Express, Socket.IO, **Baileys**, dan HTML/CSS/JS biasa untuk dashboard (tanpa framework frontend).
+- **Stack backend:** Node.js 20+ (LTS), Express, Socket.IO, **Baileys**.
+- **Stack dashboard (frontend):** **React + Vite + TypeScript + Tailwind CSS + shadcn/ui**, ikon `lucide-react`, realtime lewat `socket.io-client`, data lewat TanStack Query.
+  - Kode frontend di folder `web/`. Express menyajikan hasil build (`web/dist`) secara statis: satu container, satu domain, API di `/api`, socket di origin yang sama. Saat development, dev server Vite mem-proxy `/api` dan `/socket.io` ke backend.
+  - Sebelum setup, baca dokumentasi resmi terbaru shadcn/ui (instalasi Vite) dan Tailwind. Jangan mengandalkan ingatan.
+  - **Acuan desain:** kanvas https://claude.ai/artifact/PCoWuSFuvCJNKSg78x4Guj (layar Inbox, Kesiapan Agen, Knowledge, Pengaturan).
+  - **Aturan visual:** latar terang lembut, kartu putih bersudut membulat dengan border tipis atau bayangan halus, satu warna aksen (indigo ~#5046E5), tanpa gradasi mencolok, tanpa emoji sebagai ikon, font Inter. Status penting selalu terlihat di header: koneksi WA, mode agen, dan kesehatan provider AI. Waktu tunggu pelanggan ditampilkan dan berubah warna jika lama. Dark mode opsional (fase akhir).
+  - **Navigasi:** rail ikon kiri (Ringkasan, Inbox + badge, Kontak, Agen, Knowledge, Analitik, Pengaturan di bawah) → panel antrian (Perlu dibalas, Draf menunggu, Ditangani manusia, Ditangani agen, Selesai; label Dari Iklan, Hot lead, Closing) → daftar chat (urut "Terlama", cari, avatar inisial, waktu tunggu, badge) → percakapan (Ambil alih, Tandai closing, kartu draf Kirim / Edit lalu kirim / Tolak, balas manual) → panel info kontak (skor lead, sumber iklan + CTWA Click ID, event Meta, status, "Kecualikan dari bahan belajar").
+  - **Responsif:** di HP, panel ditumpuk atau berpindah halaman, tidak terpotong.
 - **Koneksi WhatsApp: Baileys v7** (paket npm `baileys`, versi `7.2.0` dikunci tanpa `^`; dinaikkan dari 7.0.x atas persetujuan pemilik pada 10 Des 2026 karena ada perbaikan catch-up offline, QR refresh, dan pemetaan kode error). Tanpa browser/Chromium, langsung lewat WebSocket.
   - **JANGAN** memakai `@adiwajshing/baileys` (sudah deprecated) atau versi di bawah 6.7.22 (ada celah keamanan CVE-2026-48063).
   - v7 membawa banyak breaking change dan rilisnya sangat baru (Desember 2026). **Sebelum menulis kode WA, baca dokumentasi resmi di https://baileys.wiki dan panduan migrasi di https://whiskey.so/migrate-latest.** Jangan mengandalkan contoh kode lama atau ingatan tentang API v6.
@@ -213,7 +220,11 @@ src/
   db/index.js             # skema + migrasi sederhana
   routes/                 # auth, api (dipecah per fitur)
   socket.js
-public/                   # dashboard (login + halaman-halaman)
+web/                      # dashboard React + Vite + TS + Tailwind + shadcn/ui
+  src/components/ui/      # komponen shadcn/ui
+  src/components/layout/  # shell: rail ikon, header status, kerangka halaman
+  src/features/           # inbox, approval, readiness, knowledge, settings, leads, capi, ...
+  src/lib/                # api, query hooks, socket realtime, format
 data/                     # bot.db, auth/, uploads/ (di-gitignore, volume di Easypanel)
 Dockerfile
 .env.example
@@ -222,7 +233,7 @@ README.md
 
 ## Deploy (Easypanel)
 
-- `Dockerfile` berbasis `node:20-slim` (atau LTS terbaru). Tidak perlu Chromium. Tambahkan build tools hanya jika `better-sqlite3` gagal di-install.
+- `Dockerfile` **multi-stage** berbasis `node:*-slim` (LTS terbaru): tahap 1 mem-build `web/` dengan Vite, tahap 2 runtime backend + salinan `web/dist`. Tidak perlu Chromium. Tambahkan build tools hanya jika `better-sqlite3` gagal di-install.
 - Mount volume persisten ke `/app/data` supaya sesi WA, DB, dan file upload tidak hilang saat redeploy.
 - Env: `PORT`, `ADMIN_PASSWORD`, `SESSION_SECRET`, `PUBLIC_URL`, `TZ=Asia/Jakarta`.
 - Socket.IO harus jalan di balik proxy Easypanel (domain + HTTPS otomatis).
@@ -233,7 +244,7 @@ README.md
 
 - Kerjakan per fase. Di akhir setiap fase, jalankan dan tes, lalu commit:
   1. **Bot hidup.** Baca baileys.wiki dulu, lalu QR di terminal, ping → pong, reconnect jalan, pesan `fromMe` dari HP terdeteksi dan bisa dibedakan dari pesan bot. Simpan isi mentah (JSON) setiap pesan pertama dari kontak baru ke `data/raw-first-messages.log` untuk mengecek metadata iklan.
-  2. **Dashboard dasar.** Login, QR/pairing, daftar chat realtime, balas manual, dan semua pesan tersimpan di DB.
+  2. **Dashboard dasar.** Setup `web/` (React + Vite + TS + Tailwind + shadcn/ui) sesuai kanvas acuan, login, QR/pairing, layout navigasi lengkap, inbox realtime, balas manual, dan semua pesan tersimpan di DB. Halaman yang fiturnya belum dibuat cukup tampil sebagai kerangka.
   3. **Knowledge base.** Teks/FAQ, PDF, DOCX, URL, index (embedding + FTS5), dan "Uji tanya".
   4. **Belajar.** Pembentukan contoh dari chat live, import ekspor chat, history sync, panduan gaya, mode Belajar dengan draf bayangan + skor.
   5. **Mode Persetujuan + Telegram.** Antrian, kirim/edit/tolak, status kedaluwarsa/didahului, notifikasi + pengingat.

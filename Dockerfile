@@ -1,4 +1,15 @@
 # Image untuk Easypanel. Baileys tidak butuh Chromium.
+# Multi-stage: (1) build dashboard React di web/, (2) runtime backend + web/dist.
+
+# ---------- tahap 1: build dashboard ----------
+FROM node:24-slim AS web
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+COPY web/ ./
+RUN npm run build
+
+# ---------- tahap 2: runtime ----------
 FROM node:24-slim
 
 ENV NODE_ENV=production \
@@ -11,7 +22,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 COPY src ./src
-COPY public ./public
+COPY --from=web /web/dist ./web/dist
 
 # data/ (DB, sesi WA, upload) wajib di-mount sebagai volume persisten.
 # Proses tetap jalan sebagai root karena volume Easypanel biasanya dimiliki root,

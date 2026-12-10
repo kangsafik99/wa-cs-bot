@@ -33,13 +33,18 @@ async function main() {
   app.use('/api/auth', authRouter)
   app.use('/api', requireAuth, apiRouter)
 
-  // Halaman dashboard. Semua halaman selain login butuh sesi.
-  const pub = path.join(config.root, 'public')
-  app.get('/login', (req, res) => res.sendFile(path.join(pub, 'login.html')))
-  app.use('/assets', express.static(path.join(pub, 'assets'), { maxAge: '1h' }))
-  app.get('/', (req, res) => {
-    if (!req.session?.authed) return res.redirect('/login')
-    res.sendFile(path.join(pub, 'index.html'))
+  // Dashboard React (hasil build web/dist). Halaman login & proteksi rute ditangani
+  // di sisi klien; semua data tetap lewat /api yang wajib login.
+  const dist = path.join(config.root, 'web', 'dist')
+  app.use('/api', (req, res) => res.status(404).json({ error: 'Tidak ditemukan' }))
+  app.use('/assets', express.static(path.join(dist, 'assets'), { maxAge: '1y', immutable: true }))
+  app.use(express.static(dist, { index: false, maxAge: '1h' }))
+  // Fallback SPA: rute seperti /inbox/12 dilayani index.html.
+  app.get('/{*splat}', (req, res, next) => {
+    res.setHeader('Cache-Control', 'no-cache')
+    res.sendFile(path.join(dist, 'index.html'), (err) => {
+      if (err) res.status(503).send('Dashboard belum di-build. Jalankan: npm run build')
+    })
   })
 
   const server = http.createServer(app)

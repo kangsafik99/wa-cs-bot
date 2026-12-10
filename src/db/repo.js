@@ -78,16 +78,59 @@ export function upsertContact(identity, { name } = {}) {
   })()
 }
 
-export function listChats({ search = '', limit = 100 } = {}) {
+// Filter antrian & label inbox. Draf/hot lead/closing baru terisi di fase berikutnya.
+export const QUEUE_FILTERS = {
+  semua: '1',
+  perlu_dibalas: `last_direction = 'in'`,
+  draf: '0',
+  human: `status = 'human'`,
+  agent: `status = 'agent'`,
+  selesai: `last_direction = 'out'`,
+  iklan: `source = 'ad'`,
+  hot: '0',
+  closing: '0'
+}
+
+/**
+ * Daftar chat untuk inbox.
+ * @param {{search?: string, queue?: string, sort?: 'terbaru'|'terlama', limit?: number}} opts
+ * sort 'terlama' = yang paling lama menunggu di atas (berguna untuk "Perlu dibalas").
+ */
+export function listChats({ search = '', queue = 'semua', sort = 'terbaru', limit = 100 } = {}) {
+  const where = QUEUE_FILTERS[queue] ?? QUEUE_FILTERS.semua
   const q = `%${search.trim()}%`
+  const order =
+    sort === 'terlama'
+      ? `COALESCE(waiting_since, last_message_at, first_seen_at) ASC`
+      : `COALESCE(last_message_at, first_seen_at) DESC`
   return getDb()
     .prepare(
       `SELECT * FROM contacts
-       WHERE (? = '%%' OR name LIKE ? OR phone LIKE ? OR last_message LIKE ?)
-       ORDER BY COALESCE(last_message_at, first_seen_at) DESC
+       WHERE (${where}) AND (? = '%%' OR name LIKE ? OR phone LIKE ? OR last_message LIKE ?)
+       ORDER BY ${order}
        LIMIT ?`
     )
     .all(q, q, q, q, limit)
+}
+
+/** Jumlah per antrian/label untuk panel kiri inbox. */
+export function getQueueCounts() {
+  const db = getDb()
+  const out = {}
+  for (const [key, where] of Object.entries(QUEUE_FILTERS)) {
+    out[key] = db.prepare(`SELECT COUNT(*) c FROM contacts WHERE ${where}`).get().c
+  }
+  return out
+}
+
+export function setContactStatus(contactId, status) {
+  if (!['agent', 'human'].includes(status)) throw Object.assign(new Error('Status tidak valid'), { status: 400 })
+  getDb().prepare('UPDATE contacts SET status = ? WHERE id = ?').run(status, contactId)
+  return getContact(contactId)
+}
+
+export function countMessages(contactId) {
+  return getDb().prepare('SELECT COUNT(*) c FROM messages WHERE contact_id = ?').get(contactId).c
 }
 
 export function markRead(contactId) {
@@ -121,13 +164,24 @@ export function insertMessage(m) {
       })
     if (info.changes === 0) return null
     const preview = (m.text || (m.type ? `[${m.type}]` : '')).slice(0, 200)
+    const ts = m.ts ?? now()
+    const inbound = m.direction === 'in' ? 1 : 0
+    // Pesan yang lebih tua dari pesan terakhir (mis. history sync) tidak mengubah
+    // pratinjau/arah terakhir maupun waktu tunggu.
     db.prepare(
       `UPDATE contacts SET
-         last_message_at = MAX(COALESCE(last_message_at, 0), ?),
-         last_message = ?,
-         unread = unread + ?
-       WHERE id = ?`
-    ).run(m.ts ?? now(), preview, m.direction === 'in' ? 1 : 0, m.contactId)
+         last_message = CASE WHEN @ts >= COALESCE(last_message_at, 0) THEN @preview ELSE last_message END,
+         last_direction = CASE WHEN @ts >= COALESCE(last_message_at, 0) THEN @dir ELSE last_direction END,
+         waiting_since = CASE
+           WHEN @ts < COALESCE(last_message_at, 0) THEN waiting_since
+           WHEN @inbound = 1 THEN COALESCE(waiting_since, @ts)
+           ELSE NULL END,
+         last_message_at = MAX(COALESCE(last_message_at, 0), @ts),
+         -- Balasan CS manusia (dari HP/dashboard) berarti chat sudah dibaca; balasan bot tidak.
+         unread = CASE WHEN @inbound = 1 THEN unread + 1
+                       WHEN @human = 1 AND @ts >= COALESCE(last_message_at, 0) THEN 0 ELSE unread END
+       WHERE id = @id`
+    ).run({ ts, preview, dir: m.direction, inbound, human: m.sender?.startsWith('human_') ? 1 : 0, id: m.contactId })
     return db.prepare('SELECT * FROM messages WHERE id = ?').get(info.lastInsertRowid)
   })()
 }
@@ -165,6 +219,8 @@ export function getStats() {
   return {
     messagesToday: db.prepare(`SELECT COUNT(*) c FROM messages WHERE ts >= ? AND direction = 'in'`).get(since).c,
     humanChats: db.prepare(`SELECT COUNT(*) c FROM contacts WHERE status = 'human'`).get().c,
+    needsReply: db.prepare(`SELECT COUNT(*) c FROM contacts WHERE last_direction = 'in'`).get().c,
+    outToday: db.prepare(`SELECT COUNT(*) c FROM messages WHERE ts >= ? AND direction = 'out'`).get(since).c,
     contacts: db.prepare('SELECT COUNT(*) c FROM contacts').get().c
   }
 }
