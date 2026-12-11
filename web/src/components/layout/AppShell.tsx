@@ -47,6 +47,20 @@ function StatusPills({ socketOk }: { socketOk: boolean }) {
   const p = WA_PILL[status]
   const mode = overview.data?.agentMode ?? 'belajar'
   const ai = overview.data?.ai
+  const aiDot = !ai?.configured
+    ? 'bg-[#C9C9D6]'
+    : ai.healthy === true
+      ? 'bg-ok'
+      : ai.healthy === 'degraded'
+        ? 'bg-late'
+        : 'bg-danger'
+  const aiTip = !ai?.configured
+    ? 'Provider AI belum diatur. Klik untuk mengatur.'
+    : ai.healthy === true
+      ? 'Provider utama normal'
+      : ai.healthy === 'degraded'
+        ? 'Provider utama diistirahatkan, memakai cadangan'
+        : 'Semua provider AI bermasalah'
   return (
     <div className="flex flex-wrap items-center gap-2">
       <NavLink to="/pengaturan" aria-label={p.label}>
@@ -62,12 +76,14 @@ function StatusPills({ socketOk }: { socketOk: boolean }) {
       </Pill>
       <Tooltip>
         <TooltipTrigger asChild>
-          <Pill tabIndex={0}>
-            AI: {ai?.configured ? ai.provider : 'belum diatur'}
-            <Dot className={!ai?.configured ? 'bg-[#C9C9D6]' : ai.healthy ? 'bg-ok' : 'bg-danger'} />
-          </Pill>
+          <NavLink to="/pengaturan#provider-ai" aria-label={aiTip}>
+            <Pill className="hover:bg-muted">
+              AI: {ai?.configured ? ai.provider : 'belum diatur'}
+              <Dot className={aiDot} />
+            </Pill>
+          </NavLink>
         </TooltipTrigger>
-        <TooltipContent>Provider AI diatur di fase Knowledge/Agen.</TooltipContent>
+        <TooltipContent>{aiTip}</TooltipContent>
       </Tooltip>
       {!socketOk && (
         <Pill className="border-[#F3C79B] bg-warn-bg text-warn-fg">

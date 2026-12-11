@@ -6,9 +6,10 @@ import {
   listChats, listMessages, getContact, markRead, getStats, getQueueCounts, setContactStatus, countMessages, getSetting, QUEUE_FILTERS
 } from '../db/repo.js'
 import { bus } from '../events.js'
-import { logger } from '../logger.js'
-
-const log = logger.child({ mod: 'api' })
+import { asyncRoute } from './util.js'
+import { knowledgeRouter } from './knowledge.js'
+import { aiRouter } from './ai.js'
+import { getHealth } from '../core/ai/index.js'
 
 /** Status WA untuk dashboard, QR sudah dalam bentuk gambar (data URL). */
 export async function waStatusForClient() {
@@ -22,13 +23,10 @@ export async function waStatusForClient() {
   }
 }
 
-const asyncRoute = (fn) => (req, res) =>
-  fn(req, res).catch((err) => {
-    log.error({ err: err?.message, path: req.path }, 'api error')
-    res.status(err.status || 500).json({ error: err.message || 'Terjadi kesalahan' })
-  })
-
 export const apiRouter = Router()
+
+apiRouter.use('/knowledge', knowledgeRouter)
+apiRouter.use('/ai', aiRouter)
 
 // ---------- koneksi WhatsApp ----------
 apiRouter.get('/wa/status', asyncRoute(async (req, res) => res.json(await waStatusForClient())))
@@ -108,9 +106,9 @@ apiRouter.post('/chats/:id/status', asyncRoute(async (req, res) => {
 apiRouter.get('/overview', asyncRoute(async (req, res) => {
   res.json({
     wa: wa.getStatus().status,
-    // Mode agen & provider AI baru aktif di fase 3–6; default sesuai spesifikasi.
+    // Mode agen dipakai penuh mulai fase 4; default sesuai spesifikasi.
     agentMode: getSetting('agent_mode', 'belajar'),
-    ai: { configured: false, provider: null, healthy: null }
+    ai: getHealth()
   })
 }))
 

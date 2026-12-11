@@ -68,6 +68,50 @@ const MIGRATIONS = [
       AND m.ts >= COALESCE((SELECT MAX(ts) FROM messages o WHERE o.contact_id = contacts.id AND o.direction = 'out'), 0)
   ) WHERE last_direction = 'in';
   CREATE INDEX idx_contacts_waiting ON contacts(last_direction, waiting_since);
+  `,
+  // 3: knowledge base (fase 3)
+  `
+  CREATE TABLE knowledge_sources (
+    id          INTEGER PRIMARY KEY,
+    type        TEXT NOT NULL,             -- text | faq | pdf | docx | url
+    title       TEXT NOT NULL,
+    content     TEXT NOT NULL DEFAULT '',  -- teks (text/pdf/docx/url) atau JSON [{q,a}] (faq)
+    url         TEXT,
+    filename    TEXT,
+    enabled     INTEGER NOT NULL DEFAULT 1,
+    status      TEXT NOT NULL DEFAULT 'pending', -- pending | indexing | indexed | error
+    error       TEXT,
+    chunk_count INTEGER NOT NULL DEFAULT 0,
+    created_at  INTEGER NOT NULL,
+    updated_at  INTEGER NOT NULL
+  );
+
+  CREATE TABLE knowledge_chunks (
+    id          INTEGER PRIMARY KEY,
+    source_id   INTEGER NOT NULL REFERENCES knowledge_sources(id) ON DELETE CASCADE,
+    idx         INTEGER NOT NULL,
+    text        TEXT NOT NULL,
+    tokens      INTEGER NOT NULL,
+    embedding   BLOB,     -- Float32Array mentah
+    embed_model TEXT      -- nama model embedding yang membuat vektor ini
+  );
+  CREATE INDEX idx_chunks_source ON knowledge_chunks(source_id, idx);
+
+  -- Index kata kunci (BM25). Tokenizer trigram = pencocokan sebagian kata, supaya
+  -- kata dasar ("bayar", "cicil") cocok dengan kata berimbuhan ("pembayaran", "dicicil").
+  CREATE VIRTUAL TABLE knowledge_fts USING fts5(
+    text, content='knowledge_chunks', content_rowid='id', tokenize='trigram remove_diacritics 1'
+  );
+  CREATE TRIGGER knowledge_chunks_ai AFTER INSERT ON knowledge_chunks BEGIN
+    INSERT INTO knowledge_fts(rowid, text) VALUES (new.id, new.text);
+  END;
+  CREATE TRIGGER knowledge_chunks_ad AFTER DELETE ON knowledge_chunks BEGIN
+    INSERT INTO knowledge_fts(knowledge_fts, rowid, text) VALUES ('delete', old.id, old.text);
+  END;
+  CREATE TRIGGER knowledge_chunks_au AFTER UPDATE OF text ON knowledge_chunks BEGIN
+    INSERT INTO knowledge_fts(knowledge_fts, rowid, text) VALUES ('delete', old.id, old.text);
+    INSERT INTO knowledge_fts(rowid, text) VALUES (new.id, new.text);
+  END;
   `
 ]
 

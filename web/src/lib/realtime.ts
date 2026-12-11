@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { io, type Socket } from 'socket.io-client'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { qk } from './queries'
-import type { ChatDetail, Contact, Message, WaInfo } from './types'
+import type { AiHealth, ChatDetail, Contact, Message, WaInfo } from './types'
 
 function upsertMessage(qc: QueryClient, contactId: number, message: Message, contact?: Contact) {
   qc.setQueryData<ChatDetail>(qk.chat(contactId), (old) => {
@@ -64,9 +64,24 @@ export function useRealtime() {
       qc.setQueryData<ChatDetail>(qk.chat(contact.id), (old) => (old ? { ...old, contact } : old))
       refreshLists()
     })
+    // Knowledge: status index berubah (indexing → indexed/error), sumber dihapus, dsb.
+    let kTimer: ReturnType<typeof setTimeout> | null = null
+    socket.on('knowledge:update', ({ id }: { id: number | null }) => {
+      if (id) qc.invalidateQueries({ queryKey: qk.source(id) })
+      if (kTimer) return
+      kTimer = setTimeout(() => {
+        kTimer = null
+        qc.invalidateQueries({ queryKey: qk.knowledge })
+      }, 300)
+    })
+    socket.on('ai:health', (health: AiHealth) => {
+      qc.setQueryData(qk.overview, (old: object | undefined) => (old ? { ...old, ai: health } : old))
+      qc.invalidateQueries({ queryKey: qk.aiSettings })
+    })
 
     return () => {
       if (timer) clearTimeout(timer)
+      if (kTimer) clearTimeout(kTimer)
       socket.close()
     }
   }, [qc])

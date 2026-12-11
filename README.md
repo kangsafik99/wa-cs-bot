@@ -3,7 +3,7 @@
 Agen AI customer service WhatsApp untuk bisnis sendiri (Baileys v7, Node.js).
 Spesifikasi lengkap dan urutan fase ada di [CLAUDE.md](CLAUDE.md).
 
-**Status: Fase 2 (Dashboard dasar).**
+**Status: Fase 3 (Knowledge base).**
 - Fase 1: koneksi WhatsApp (QR atau pairing code), reconnect otomatis, ping → pong, pemisahan
   pesan `fromMe` dari HP vs dari bot, log pesan mentah kontak baru, `/health`, Dockerfile.
 - Fase 2: dashboard **React + Vite + TypeScript + Tailwind + shadcn/ui** di `web/`, mengikuti kanvas
@@ -12,6 +12,12 @@ Spesifikasi lengkap dan urutan fase ada di [CLAUDE.md](CLAUDE.md).
   alih/kembalikan ke agen, koneksi WA (QR, pairing code, restart, logout) di Pengaturan, ganti
   password. Halaman yang fiturnya belum dibangun tampil sebagai kerangka. Semua pesan tersimpan di
   `data/bot.db`.
+- Fase 3: **knowledge base** (teks, FAQ, PDF, Word .docx, URL website dengan "Ambil ulang"),
+  pemotongan ±500–800 token dengan overlap, index **SQLite FTS5** (+ embedding opsional → pencarian
+  hybrid), preview potongan, edit/hapus/aktif-nonaktif, **Identitas bisnis**, dan **Uji tanya**
+  (potongan yang ditemukan + draf JSON agen). **Provider AI** (Claude, OpenAI, custom kompatibel
+  OpenAI) diatur dari Pengaturan dengan rantai cadangan, circuit breaker, tes koneksi, dan API key
+  tersamar.
 
 ## Jalankan lokal
 
@@ -73,6 +79,25 @@ npm test
 4. **Domains**: arahkan domain ke port `3000` (HTTPS otomatis). Cek `https://domain-anda/health`.
 5. Deploy, buka domain, masuk dengan `ADMIN_PASSWORD`, lalu hubungkan WhatsApp dari halaman **Pengaturan**.
 
+## Checklist uji Fase 3
+
+- [ ] **Pengaturan → Provider AI**: tambah minimal satu provider (mis. Claude dengan API key), klik
+      **Tes koneksi** sampai "Berhasil", lalu Simpan. Pill "AI" di header berubah hijau.
+- [ ] API key hanya tampil tersamar (mis. `sk-••••abcd`) dan tidak muncul lagi setelah disimpan.
+- [ ] **Knowledge → Tambah sumber**: tambahkan teks, FAQ, satu PDF, satu .docx, dan satu URL. Semua
+      berstatus "Ter-index" dengan jumlah potongan.
+- [ ] Klik sebuah sumber: preview potongan tampil; nonaktifkan lalu aktifkan lagi; edit isinya lalu
+      "Simpan & index ulang". Untuk URL, coba **Ambil ulang**.
+- [ ] Isi **Identitas bisnis** (nama, jam buka, alamat, nada bicara), lalu Simpan.
+- [ ] **Uji tanya** dengan pertanyaan yang jawabannya ada di knowledge: potongan yang relevan tampil
+      di atas, draf menjawab sesuai knowledge dengan label "Berdasar knowledge ✓".
+- [ ] Uji tanya hal yang **tidak** ada di knowledge (mis. harga produk fiktif): draf tidak mengarang,
+      label "Tidak berdasar knowledge", keyakinan rendah.
+- [ ] (Opsional) Tambah provider kedua, lalu isi API key yang salah di provider utama. Uji tanya tetap
+      dijawab oleh cadangan dan provider utama berstatus "Diistirahatkan N mnt".
+- [ ] (Opsional) Atur embedding OpenAI, klik **Bangun ulang index**. Label pencarian berubah menjadi
+      "embedding + kata kunci".
+
 ## Checklist uji Fase 2
 
 - [ ] Membuka `/inbox` tanpa login diarahkan ke halaman login. Password salah ditolak, password benar
@@ -107,3 +132,11 @@ npm test
 - `markOnlineOnConnect: false` supaya HP bisnis tetap menerima notifikasi.
 - Grup, status/broadcast, dan newsletter diabaikan.
 - Jangan commit `.env` atau folder `data/`.
+- Index kata kunci memakai FTS5 dengan tokenizer **trigram** ditambah stemming ringan Bahasa
+  Indonesia pada pertanyaan, supaya "cicilan" cocok dengan "dicicil" dan "bayar" dengan "pembayaran".
+- Provider Claude memakai SDK resmi `@anthropic-ai/sdk` dengan structured output (skema JSON draf).
+  Untuk model yang mendukungnya (mis. `claude-opus-5-5`), fallback sisi server Anthropic saat model
+  menolak (`fallbacks: "default"`) juga aktif; rantai cadangan aplikasi tetap berlaku di atasnya.
+  Temperature tidak dikirim ke Claude karena model Claude terbaru menolaknya.
+- Ambil URL menolak alamat internal (localhost/IP privat) dan membatasi ukuran halaman 8 MB.
+- File upload asli disimpan di `data/uploads/knowledge/`.
