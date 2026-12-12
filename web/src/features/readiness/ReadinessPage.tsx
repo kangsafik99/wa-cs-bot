@@ -77,7 +77,7 @@ export function ReadinessPage() {
 
 function Notice({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex items-start gap-2 rounded-2xl border bg-card px-4 py-3 text-[13px] text-[#3A3A47]">
+    <div className="flex items-start gap-2 rounded-2xl border bg-card px-4 py-3 text-[13px] text-ink-2">
       <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
       <div>{children}</div>
     </div>
@@ -95,14 +95,14 @@ function StagesCard({ data }: { data: Readiness }) {
       <div className="grid gap-3 sm:grid-cols-3">
         {STAGES.map((s, i) => (
           <div key={s.mode} className="flex flex-col gap-2">
-            <div className={cn('h-1.5 rounded-full', i < idx ? 'bg-[#16A34A]' : i === idx ? 'bg-primary' : 'bg-[#E6E6EE]')} />
+            <div className={cn('h-1.5 rounded-full', i < idx ? 'bg-ok' : i === idx ? 'bg-primary' : 'bg-soft-strong')} />
             <div className="flex items-center gap-2 text-sm">
-              <strong className={cn(i > idx && 'text-[#5E5E6E]')}>{s.title}</strong>
+              <strong className={cn(i > idx && 'text-ink-3')}>{s.title}</strong>
               {i === idx && <span className="rounded-md bg-accent px-1.5 py-0.5 text-[11px] font-bold text-accent-foreground">AKTIF</span>}
-              {i < idx && <span className="text-xs font-semibold text-[#15803D]">Selesai</span>}
+              {i < idx && <span className="text-xs font-semibold text-good-fg">Selesai</span>}
               {i > idx && s.phase && <span className="text-xs text-muted-foreground">Dibangun di {s.phase}</span>}
             </div>
-            <p className="text-[13px] leading-relaxed text-[#5E5E6E]">
+            <p className="text-[13px] leading-relaxed text-ink-3">
               {s.desc}
               {i === idx && started && <> Sejak {fmtDateTime(started.created_at)}.</>}
             </p>
@@ -171,9 +171,9 @@ function AutoQuality({ data }: { data: Readiness }) {
     }
   }
   return (
-    <div className={cn('flex flex-col gap-3 rounded-xl px-4 py-3.5', data.otomatis.tooManyDown ? 'bg-[#FDECEC]' : 'bg-background')}>
+    <div className={cn('flex flex-col gap-3 rounded-xl px-4 py-3.5', data.otomatis.tooManyDown ? 'bg-bad-bg' : 'bg-background')}>
       <div className="text-sm font-semibold">Kualitas balasan otomatis</div>
-      <p className="text-[13px] text-[#3A3A47]">
+      <p className="text-[13px] text-ink-2">
         {th.sent.toLocaleString('id-ID')} balasan terkirim otomatis ({th.today} hari ini) · {th.unrated} belum dinilai.{' '}
         {th.downRate === null
           ? 'Nilai balasan agen dengan tombol jempol di percakapan.'
@@ -181,7 +181,7 @@ function AutoQuality({ data }: { data: Readiness }) {
       </p>
       {data.otomatis.tooManyDown && (
         <div className="flex flex-wrap items-center gap-3">
-          <span className="text-[13px] font-medium text-[#B42318]">Terlalu banyak balasan dinilai buruk. Pertimbangkan kembali ke mode Persetujuan.</span>
+          <span className="text-[13px] font-medium text-bad-fg">Terlalu banyak balasan dinilai buruk. Pertimbangkan kembali ke mode Persetujuan.</span>
           <Button variant="outline" className="bg-card" onClick={lower} disabled={busy}>
             Turun ke Persetujuan
           </Button>
@@ -219,13 +219,13 @@ function SuggestionBanner({ data }: { data: Readiness }) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-3.5 rounded-xl bg-[#F4F3FE] px-4 py-3.5">
+    <div className="flex flex-wrap items-center gap-3.5 rounded-xl bg-accent-soft px-4 py-3.5">
       <div className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-primary text-white">
         <ArrowUp className="size-[18px]" aria-hidden />
       </div>
       <div className="min-w-0 flex-[1_1_280px]">
         <div className="text-sm font-bold">Agen siap naik ke mode {target}</div>
-        <div className="mt-0.5 text-[13px] text-[#3A3A47]">{why}</div>
+        <div className="mt-0.5 text-[13px] text-ink-2">{why}</div>
       </div>
       <Button disabled={!sug.available} title={sug.available ? undefined : `Mode ${target} dibangun di fase berikutnya`} onClick={() => setConfirm(true)}>
         Naikkan ke {target}
@@ -261,10 +261,10 @@ function Progress({ label, value, target, text, ok, partial }: { label: string; 
     <div className="flex flex-col gap-1.5 text-[13px]">
       <div className="flex items-center justify-between gap-2">
         <span>{label}</span>
-        <span className={cn('text-xs font-semibold', ok ? 'text-[#15803D]' : 'text-muted-foreground')}>{ok ? 'Tercapai' : `${pct}%`}</span>
+        <span className={cn('text-xs font-semibold', ok ? 'text-good-fg' : 'text-muted-foreground')}>{ok ? 'Tercapai' : `${pct}%`}</span>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-accent" role="progressbar" aria-label={label} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-        <div className={cn('h-full rounded-full', ok ? 'bg-[#16A34A]' : 'bg-primary')} style={{ width: `${pct}%` }} />
+        <div className={cn('h-full rounded-full', ok ? 'bg-ok' : 'bg-primary')} style={{ width: `${pct}%` }} />
       </div>
       <span className="text-xs text-muted-foreground">{text}</span>
     </div>
@@ -330,17 +330,17 @@ function StatTiles({ data }: { data: Readiness }) {
 }
 
 const STATUS: Record<DraftStatus, [string, string]> = {
-  membuat: ['Membuat…', 'bg-[#F1F1F5] text-[#3A3A47]'],
+  membuat: ['Membuat…', 'bg-soft text-ink-2'],
   menunggu: ['Menunggu balasan CS', 'bg-accent text-accent-foreground'],
-  dinilai: ['Dinilai', 'bg-[#E8F6EE] text-[#15803D]'],
-  kedaluwarsa: ['Kedaluwarsa', 'bg-[#F1F1F5] text-[#5E5E6E]'],
-  gagal: ['Gagal', 'bg-[#FDECEC] text-[#B42318]'],
+  dinilai: ['Dinilai', 'bg-good-bg text-good-fg'],
+  kedaluwarsa: ['Kedaluwarsa', 'bg-soft text-ink-3'],
+  gagal: ['Gagal', 'bg-bad-bg text-bad-fg'],
   mengirim: ['Mengirim…', 'bg-accent text-accent-foreground'],
-  disetujui: ['Disetujui', 'bg-[#E8F6EE] text-[#15803D]'],
+  disetujui: ['Disetujui', 'bg-good-bg text-good-fg'],
   diedit: ['Diedit', 'bg-warn-bg text-warn-fg'],
-  ditolak: ['Ditolak', 'bg-[#FDECEC] text-[#B42318]'],
-  didahului: ['Didahului CS', 'bg-[#F1F1F5] text-[#5E5E6E]'],
-  otomatis: ['Terkirim otomatis', 'bg-[#E8F6EE] text-[#15803D]'],
+  ditolak: ['Ditolak', 'bg-bad-bg text-bad-fg'],
+  didahului: ['Didahului CS', 'bg-soft text-ink-3'],
+  otomatis: ['Terkirim otomatis', 'bg-good-bg text-good-fg'],
   handover: ['Dialihkan ke CS', 'bg-warn-bg text-warn-fg'],
 }
 const APPROVAL_STATUS: Partial<Record<DraftStatus, string>> = { menunggu: 'Menunggu admin' }
@@ -353,7 +353,7 @@ function ScoreBadge({ d }: { d: ShadowDraft }) {
       <span
         className={cn(
           'rounded-md px-2 py-0.5 text-xs font-semibold whitespace-nowrap',
-          good ? 'bg-[#E8F6EE] text-[#15803D]' : bad ? 'bg-[#FDECEC] text-[#B42318]' : 'bg-warn-bg text-warn-fg',
+          good ? 'bg-good-bg text-good-fg' : bad ? 'bg-bad-bg text-bad-fg' : 'bg-warn-bg text-warn-fg',
         )}
       >
         Skor {num1(d.score)}
@@ -410,7 +410,7 @@ function DraftsCard({ mode }: { mode: AgentMode }) {
         <div className="overflow-x-auto">
           <table className="w-full text-[13px] sm:min-w-[560px]">
             <thead>
-              <tr className="border-b border-[#F0F0F5] text-left text-xs text-muted-foreground">
+              <tr className="border-b border-line-soft text-left text-xs text-muted-foreground">
                 <th scope="col" className="hidden px-4 py-2.5 font-semibold sm:table-cell">Waktu</th>
                 <th scope="col" className="px-4 py-2.5 font-semibold">Pelanggan</th>
                 <th scope="col" className="px-4 py-2.5 font-semibold sm:w-[40%]">Pertanyaan</th>
@@ -424,7 +424,7 @@ function DraftsCard({ mode }: { mode: AgentMode }) {
                   key={d.id}
                   tabIndex={0}
                   aria-label={`Detail draf untuk ${displayName({ id: d.contact_id, name: d.contact_name, phone: d.contact_phone })}`}
-                  className="cursor-pointer border-b border-[#F0F0F5] last:border-0 hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
+                  className="cursor-pointer border-b border-line-soft last:border-0 hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
                   onClick={() => setOpen(d)}
                   onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setOpen(d))}
                 >
@@ -457,7 +457,7 @@ function Bubble({ who, children, tone }: { who: string; children: React.ReactNod
           'rounded-xl px-3 py-2 text-[13px] whitespace-pre-line break-words',
           tone === 'in' && 'bg-background',
           tone === 'agent' && 'border border-dashed border-primary/50 bg-accent/40',
-          tone === 'human' && 'bg-[#E8F6EE]',
+          tone === 'human' && 'bg-good-bg',
         )}
       >
         {children}
@@ -486,9 +486,9 @@ function DraftDialog({ draft: d, onClose }: { draft: ShadowDraft | null; onClose
             </Bubble>
             {d.reply && (
               <div className="flex flex-wrap gap-1.5 text-xs">
-                {d.confidence !== null && <span className="rounded-md bg-[#F1F1F5] px-2 py-0.5">Keyakinan {num2(d.confidence)}</span>}
+                {d.confidence !== null && <span className="rounded-md bg-soft px-2 py-0.5">Keyakinan {num2(d.confidence)}</span>}
                 {d.grounded !== null && (
-                  <span className={cn('rounded-md px-2 py-0.5', d.grounded ? 'bg-[#E8F6EE] text-[#15803D]' : 'bg-warn-bg text-warn-fg')}>
+                  <span className={cn('rounded-md px-2 py-0.5', d.grounded ? 'bg-good-bg text-good-fg' : 'bg-warn-bg text-warn-fg')}>
                     {d.grounded ? 'Berdasar knowledge' : 'Tidak berdasar knowledge'}
                   </span>
                 )}
@@ -508,7 +508,7 @@ function DraftDialog({ draft: d, onClose }: { draft: ShadowDraft | null; onClose
                   </Bubble>
                 )}
                 {d.status === 'ditolak' && (
-                  <p className="rounded-lg bg-[#FDECEC] px-3 py-2 text-xs text-[#B42318]">Ditolak{d.reject_reason ? `: ${d.reject_reason}` : ' tanpa alasan'}.</p>
+                  <p className="rounded-lg bg-bad-bg px-3 py-2 text-xs text-bad-fg">Ditolak{d.reject_reason ? `: ${d.reject_reason}` : ' tanpa alasan'}.</p>
                 )}
                 {d.guard_reason && <p className="rounded-lg bg-warn-bg px-3 py-2 text-xs text-warn-fg">Masuk antrian karena: {d.guard_reason}</p>}
                 {d.status === 'otomatis' && d.final_reply && (
@@ -548,10 +548,10 @@ function DraftDialog({ draft: d, onClose }: { draft: ShadowDraft | null; onClose
                   <div className="text-xs text-muted-foreground">Cosine</div>
                   <div className="text-lg font-bold">{d.score_cosine === null ? '—' : num2(d.score_cosine)}</div>
                 </div>
-                {d.score_notes && <p className="col-span-3 text-left text-xs text-[#3A3A47]">{d.score_notes}</p>}
+                {d.score_notes && <p className="col-span-3 text-left text-xs text-ink-2">{d.score_notes}</p>}
               </div>
             )}
-            {d.error && <p className="rounded-lg bg-[#FDECEC] px-3 py-2 text-xs text-[#B42318]">{d.error}</p>}
+            {d.error && <p className="rounded-lg bg-bad-bg px-3 py-2 text-xs text-bad-fg">{d.error}</p>}
           </div>
         )}
       </DialogContent>
@@ -567,7 +567,7 @@ function ModeLogCard({ data }: { data: Readiness }) {
         <ul className="flex flex-col gap-3">
           {data.modeLog.map((l, i) => (
             <li key={l.id} className="flex gap-2.5">
-              <span className={cn('mt-1 size-2.5 shrink-0 rounded-full', i === 0 ? 'bg-primary' : 'bg-[#C9C9D6]')} aria-hidden />
+              <span className={cn('mt-1 size-2.5 shrink-0 rounded-full', i === 0 ? 'bg-primary' : 'bg-faint')} aria-hidden />
               <div>
                 <strong>{l.from_mode ? `${MODE_LABEL[l.from_mode]} → ${MODE_LABEL[l.to_mode]}` : `Mode ${MODE_LABEL[l.to_mode]} dimulai`}</strong>
                 <div className="text-muted-foreground">
@@ -580,17 +580,17 @@ function ModeLogCard({ data }: { data: Readiness }) {
       ) : (
         <p className="text-muted-foreground">Belum ada perubahan mode.</p>
       )}
-      <div className="flex flex-col gap-2 border-t border-[#F0F0F5] pt-3.5">
+      <div className="flex flex-col gap-2 border-t border-line-soft pt-3.5">
         <div className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Ambang naik level</div>
         <div className="flex justify-between gap-2">
           <span>Belajar → Persetujuan</span>
-          <span className="text-right text-[#3A3A47]">
+          <span className="text-right text-ink-2">
             {t.minExamples} contoh · skor ≥ {num1(t.minShadowScore)}
           </span>
         </div>
         <div className="flex justify-between gap-2">
           <span>Persetujuan → Otomatis</span>
-          <span className="text-right text-[#3A3A47]">
+          <span className="text-right text-ink-2">
             ≥ {t.minApprovalRate}% dari {t.approvalWindow} draf
           </span>
         </div>

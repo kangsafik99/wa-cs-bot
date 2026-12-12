@@ -45,7 +45,7 @@ export function AutoRating({ m }: { m: Message }) {
           aria-pressed={rating === 'up'}
           disabled={busy}
           onClick={() => rate(rating === 'up' ? null : 'up')}
-          className={cn('rounded-md p-1 text-[#5E5E6E] hover:bg-card', rating === 'up' && 'bg-[#E8F6EE] text-[#15803D]')}
+          className={cn('rounded-md p-1 text-ink-3 hover:bg-card', rating === 'up' && 'bg-good-bg text-good-fg')}
         >
           <ThumbsUp className="size-3.5" />
         </button>
@@ -55,11 +55,11 @@ export function AutoRating({ m }: { m: Message }) {
           aria-pressed={rating === 'down'}
           disabled={busy}
           onClick={() => (rating === 'down' ? rate(null) : setOpen(true))}
-          className={cn('rounded-md p-1 text-[#5E5E6E] hover:bg-card', rating === 'down' && 'bg-[#FDECEC] text-[#B42318]')}
+          className={cn('rounded-md p-1 text-ink-3 hover:bg-card', rating === 'down' && 'bg-bad-bg text-bad-fg')}
         >
           <ThumbsDown className="size-3.5" />
         </button>
-        {rating === 'down' && m.draft_correction && <span className="text-[11px] text-[#5E5E6E]">koreksi tersimpan</span>}
+        {rating === 'down' && m.draft_correction && <span className="text-[11px] text-ink-3">koreksi tersimpan</span>}
       </div>
       <Dialog open={open} onOpenChange={(o) => !busy && setOpen(o)}>
         <DialogContent className="sm:max-w-[480px]">

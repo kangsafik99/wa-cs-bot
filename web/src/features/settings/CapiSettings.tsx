@@ -108,10 +108,10 @@ export function CapiSettingsCard() {
 
   const status = s.ready
     ? s.testEventCode
-      ? { text: 'Aktif · mode test', cls: 'bg-amber-50 text-amber-700', dot: 'bg-amber-500' }
-      : { text: 'Aktif', cls: 'bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500' }
+      ? { text: 'Aktif · mode test', cls: 'bg-warn-bg text-warn-fg', dot: 'bg-amber-500' }
+      : { text: 'Aktif', cls: 'bg-good-bg text-good-fg', dot: 'bg-emerald-500' }
     : s.enabled
-      ? { text: 'Belum lengkap', cls: 'bg-amber-50 text-amber-700', dot: 'bg-amber-500' }
+      ? { text: 'Belum lengkap', cls: 'bg-warn-bg text-warn-fg', dot: 'bg-amber-500' }
       : { text: 'Nonaktif', cls: 'bg-muted text-muted-foreground', dot: 'bg-muted-foreground' }
 
   const numeric = (v: string) => v.replace(/[^\d]/g, '')
@@ -160,7 +160,7 @@ export function CapiSettingsCard() {
       </div>
 
       {form.testEventCode && (
-        <div className="flex items-start gap-2 rounded-xl border border-[#F3C79B] bg-[#FFFAF4] px-3.5 py-2.5 text-[13px] text-warn-fg">
+        <div className="flex items-start gap-2 rounded-xl border border-warn-border bg-warn-surface px-3.5 py-2.5 text-[13px] text-warn-fg">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>Selama test_event_code terisi, <strong>semua</strong> event (termasuk dari chat asli) dikirim sebagai test event dan tidak dihitung untuk optimasi iklan.</span>
         </div>

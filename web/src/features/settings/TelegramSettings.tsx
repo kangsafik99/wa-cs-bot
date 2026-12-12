@@ -103,9 +103,9 @@ export function TelegramSettingsCard() {
 
   const status = s.configured
     ? s.enabled
-      ? { text: 'Terhubung', cls: 'bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500' }
+      ? { text: 'Terhubung', cls: 'bg-good-bg text-good-fg', dot: 'bg-emerald-500' }
       : { text: 'Nonaktif', cls: 'bg-muted text-muted-foreground', dot: 'bg-muted-foreground' }
-    : { text: 'Belum diatur', cls: 'bg-amber-50 text-amber-700', dot: 'bg-amber-500' }
+    : { text: 'Belum diatur', cls: 'bg-warn-bg text-warn-fg', dot: 'bg-amber-500' }
 
   return (
     <Card
@@ -213,7 +213,7 @@ export function TelegramSettingsCard() {
             <label key={k} className="flex items-center gap-2.5 text-[13px]">
               <input
                 type="checkbox"
-                className="size-4 accent-[#5046E5]"
+                className="size-4 accent-primary"
                 checked={form.types[k] !== false}
                 onChange={(e) => set('types', { ...form.types, [k]: e.target.checked })}
               />

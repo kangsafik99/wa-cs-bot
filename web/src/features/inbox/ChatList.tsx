@@ -18,7 +18,7 @@ function ChatRow({ c, active, now }: { c: Contact; active: boolean; now: number 
     <Link
       to={`/inbox/${c.id}`}
       aria-current={active ? 'page' : undefined}
-      className={cn('flex gap-2.5 rounded-xl px-3 py-2.5 hover:bg-background', active && 'bg-[#F4F3FE] hover:bg-[#F4F3FE]')}
+      className={cn('flex gap-2.5 rounded-xl px-3 py-2.5 hover:bg-background', active && 'bg-accent-soft hover:bg-accent-soft')}
     >
       <ContactAvatar contact={c} />
       <div className="min-w-0 flex-1">
@@ -33,7 +33,7 @@ function ChatRow({ c, active, now }: { c: Contact; active: boolean; now: number 
           )}
         </div>
         <div className="flex items-center gap-2">
-          <div className={cn('min-w-0 flex-1 truncate text-[13px] text-[#5E5E6E]', c.unread > 0 && 'font-medium text-foreground')}>
+          <div className={cn('min-w-0 flex-1 truncate text-[13px] text-ink-3', c.unread > 0 && 'font-medium text-foreground')}>
             {c.last_direction === 'out' && <span className="text-muted-foreground">Anda: </span>}
             {preview}
           </div>
@@ -93,7 +93,7 @@ export function ChatList({
           {sort === 'terlama' ? 'Terlama' : 'Terbaru'}
         </button>
       </div>
-      <label className="mx-2 mb-2 flex items-center gap-2 rounded-[10px] border bg-[#FAFAFC] px-3 py-2 text-[13px] text-muted-foreground focus-within:border-ring">
+      <label className="mx-2 mb-2 flex items-center gap-2 rounded-[10px] border bg-subtle px-3 py-2 text-[13px] text-muted-foreground focus-within:border-ring">
         <Search className="size-4" aria-hidden />
         <input
           aria-label="Cari chat"

@@ -57,7 +57,7 @@ export function TestAskCard({ className }: { className?: string }) {
           {res.chunks.map((c) => (
             <div
               key={c.chunkId}
-              className={cn('rounded-xl border bg-[#FAFAFC] px-3 py-2.5 text-[13px] leading-relaxed', used.has(String(c.chunkId)) ? 'border-primary/40' : 'border-[#F0F0F5]')}
+              className={cn('rounded-xl border bg-subtle px-3 py-2.5 text-[13px] leading-relaxed', used.has(String(c.chunkId)) ? 'border-primary/40' : 'border-line-soft')}
             >
               <div className="mb-1 flex justify-between gap-2 text-xs text-muted-foreground">
                 <span className="truncate">
@@ -78,14 +78,14 @@ export function TestAskCard({ className }: { className?: string }) {
               </div>
               <div className="flex flex-wrap gap-1.5 text-xs">
                 {res.draft.grounded ? (
-                  <span className="rounded-md bg-[#E8F6EE] px-2 py-0.5 font-semibold text-[#15803D]">Berdasar knowledge ✓</span>
+                  <span className="rounded-md bg-good-bg px-2 py-0.5 font-semibold text-good-fg">Berdasar knowledge ✓</span>
                 ) : (
                   <span className="rounded-md bg-warn-bg px-2 py-0.5 font-semibold text-warn-fg">Tidak berdasar knowledge</span>
                 )}
-                <span className="rounded-md bg-[#F1F1F5] px-2 py-0.5">Keyakinan {score(res.draft.confidence)}</span>
-                <span className="rounded-md bg-[#F1F1F5] px-2 py-0.5">{SENTIMENT_LABEL[res.draft.sentiment]}</span>
+                <span className="rounded-md bg-soft px-2 py-0.5">Keyakinan {score(res.draft.confidence)}</span>
+                <span className="rounded-md bg-soft px-2 py-0.5">{SENTIMENT_LABEL[res.draft.sentiment]}</span>
                 {res.draft.topics.map((t) => (
-                  <span key={t} className="rounded-md bg-[#F1F1F5] px-2 py-0.5">
+                  <span key={t} className="rounded-md bg-soft px-2 py-0.5">
                     {t}
                   </span>
                 ))}

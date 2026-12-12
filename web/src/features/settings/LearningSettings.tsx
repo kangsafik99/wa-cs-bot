@@ -142,7 +142,7 @@ export function LearningSettingsCard() {
             </AlertDialog>
           </div>
 
-          <div className="flex flex-col gap-4 border-t border-[#F0F0F5] pt-4">
+          <div className="flex flex-col gap-4 border-t border-line-soft pt-4">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <Label htmlFor="shadow-enabled">Draf bayangan</Label>
@@ -174,7 +174,7 @@ export function LearningSettingsCard() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-3 border-t border-[#F0F0F5] pt-4">
+          <div className="flex flex-col gap-3 border-t border-line-soft pt-4">
             <div className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Ambang naik level</div>
             <div className="flex flex-wrap gap-5">
               <NumField id="min-examples" label="Belajar → Persetujuan: contoh" suffix="contoh" min={1} value={readiness.minExamples} onChange={setR('minExamples')} />

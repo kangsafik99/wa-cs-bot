@@ -245,7 +245,7 @@ export function MenuCard() {
             </div>
             <div className="flex flex-col gap-1.5">
               <span className="text-sm font-medium">Pratinjau di WhatsApp</span>
-              <div className="flex-1 rounded-xl bg-[#FAFAFC] p-3">
+              <div className="flex-1 rounded-xl bg-subtle p-3">
                 <div className="max-w-[90%] rounded-[16px_16px_4px_16px] bg-accent px-3.5 py-2.5 text-sm whitespace-pre-wrap" data-testid="menu-preview">
                   {preview}
                 </div>

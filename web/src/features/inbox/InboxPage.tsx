@@ -45,7 +45,7 @@ export function InboxPage() {
       ) : (
         <div className="hidden flex-1 place-items-center rounded-2xl border bg-card md:grid">
           <div className="flex flex-col items-center gap-2 text-center text-sm text-muted-foreground">
-            <MessagesSquare className="size-10 text-[#C9C9D6]" strokeWidth={1.4} aria-hidden />
+            <MessagesSquare className="size-10 text-faint" strokeWidth={1.4} aria-hidden />
             Pilih chat untuk melihat percakapan.
           </div>
         </div>

@@ -5,7 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 
 export function PhaseNotice({ phase, children }: { phase: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-start gap-3 rounded-2xl border border-dashed border-[#C9C9D6] bg-card p-4 text-sm">
+    <div className="flex items-start gap-3 rounded-2xl border border-dashed border-faint bg-card p-4 text-sm">
       <Construction className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />
       <div>
         <div className="font-semibold">Segera hadir · {phase}</div>
@@ -29,7 +29,7 @@ export function Card({ title, desc, children, className, right, id }: {
         <div className="flex items-start gap-2">
           <div className="mr-auto">
             {title && <h2 className="text-base font-semibold">{title}</h2>}
-            {desc && <p className="mt-1 text-[13px] leading-relaxed text-[#5E5E6E]">{desc}</p>}
+            {desc && <p className="mt-1 text-[13px] leading-relaxed text-ink-3">{desc}</p>}
           </div>
           {right}
         </div>

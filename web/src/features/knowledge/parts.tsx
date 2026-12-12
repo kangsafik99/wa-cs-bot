@@ -3,11 +3,11 @@ import { cn } from 'cn'
 import type { SourceStatus, SourceType } from '@/lib/types'
 
 const TYPE_STYLE: Record<SourceType, [string, string]> = {
-  text: ['Teks', 'bg-[#F1F1F5] text-[#3A3A47]'],
+  text: ['Teks', 'bg-soft text-ink-2'],
   faq: ['FAQ', 'bg-accent text-accent-foreground'],
-  pdf: ['PDF', 'bg-[#FDECEC] text-[#B42318]'],
+  pdf: ['PDF', 'bg-bad-bg text-bad-fg'],
   docx: ['Word', 'bg-ad-bg text-ad-fg'],
-  url: ['URL', 'bg-[#E8F6EE] text-[#15803D]'],
+  url: ['URL', 'bg-good-bg text-good-fg'],
 }
 
 export function TypeBadge({ type }: { type: SourceType }) {
@@ -20,7 +20,7 @@ export function StatusLabel({ status, type, enabled }: { status: SourceStatus; t
   const map: Record<SourceStatus, [string, string]> = {
     pending: ['● Menunggu', 'text-muted-foreground'],
     indexing: [type === 'url' ? '● Mengambil…' : '● Meng-index…', 'text-warn-fg'],
-    indexed: ['● Ter-index', 'text-[#15803D]'],
+    indexed: ['● Ter-index', 'text-good-fg'],
     error: ['● Gagal', 'text-danger'],
   }
   const [label, cls] = map[status]

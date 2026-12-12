@@ -24,18 +24,11 @@ export function initials(name: string) {
   return ((parts[0]?.[0] || '') + (parts.length > 1 ? parts[parts.length - 1][0] : parts[0]?.[1] || '')).toUpperCase()
 }
 
-// Pasangan warna avatar dari kanvas acuan (latar lembut + teks gelap senada).
-const AVATAR_COLORS = [
-  ['#FDE8D7', '#9A3412'],
-  ['#DCEBFF', '#1D4ED8'],
-  ['#DDF3E6', '#166534'],
-  ['#FCE7F3', '#9D174D'],
-  ['#EDE9FE', '#5B21B6'],
-  ['#F1F1F5', '#3A3A47'],
-]
+const AVATAR_COUNT = 6
+/** Warna avatar inisial dari variabel CSS --av-N-* (punya versi terang dan gelap di index.css). */
 export function avatarColor(id: number) {
-  const [bg, fg] = AVATAR_COLORS[Math.abs(id) % AVATAR_COLORS.length]
-  return { backgroundColor: bg, color: fg }
+  const i = Math.abs(id) % AVATAR_COUNT
+  return { backgroundColor: `var(--av-${i}-bg)`, color: `var(--av-${i}-fg)` }
 }
 
 /** Lama menunggu dalam menit (dari detik unix). */

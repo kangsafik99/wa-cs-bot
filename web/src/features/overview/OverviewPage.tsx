@@ -13,7 +13,7 @@ export function OverviewPage() {
   return (
     <Page>
       {wa.data && wa.data.status !== 'open' && (
-        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#F3C79B] bg-[#FFFAF4] p-4 text-sm">
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-warn-border bg-warn-surface p-4 text-sm">
           <span className="mr-auto font-medium text-warn-fg">WhatsApp belum terhubung. Scan QR atau pakai pairing code.</span>
           <Button asChild><Link to="/pengaturan">Hubungkan</Link></Button>
         </div>

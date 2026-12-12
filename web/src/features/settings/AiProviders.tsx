@@ -108,7 +108,7 @@ export function AiProvidersCard() {
               <span
                 className={cn(
                   'text-xs font-semibold',
-                  !p.enabled ? 'text-muted-foreground' : h?.status === 'resting' ? 'text-warn-fg' : h?.status === 'failing' ? 'text-danger' : 'text-[#15803D]',
+                  !p.enabled ? 'text-muted-foreground' : h?.status === 'resting' ? 'text-warn-fg' : h?.status === 'failing' ? 'text-danger' : 'text-good-fg',
                 )}
               >
                 {!p.enabled ? 'Nonaktif' : h?.status === 'resting' ? `● Diistirahatkan ${restMin} mnt` : h?.status === 'failing' ? '● Gagal' : '● Normal'}
@@ -136,7 +136,7 @@ export function AiProvidersCard() {
 
       <div className="flex flex-wrap items-center gap-2 rounded-xl bg-muted/60 px-3 py-2.5 text-sm">
         <span className="font-semibold">Embedding:</span>
-        <span className="text-[#3A3A47]">
+        <span className="text-ink-2">
           {data.embedding.active
             ? `${data.embedding.type === 'openai' ? 'OpenAI' : 'Custom'} · ${data.embedding.model} (pencarian hybrid)`
             : 'Tidak aktif, pencarian knowledge memakai kata kunci (FTS5)'}
@@ -361,7 +361,7 @@ function ProviderDialog({ provider, settings, onClose, onSave }: {
             </label>
           </div>
           {test && (
-            <div className={cn('rounded-lg px-3 py-2 text-sm', test.ok ? 'bg-[#E8F6EE] text-[#15803D]' : 'bg-[#FDECEC] text-[#B42318]')} role="status">
+            <div className={cn('rounded-lg px-3 py-2 text-sm', test.ok ? 'bg-good-bg text-good-fg' : 'bg-bad-bg text-bad-fg')} role="status">
               {test.text}
             </div>
           )}
@@ -486,7 +486,7 @@ function EmbeddingDialog({ embedding, onClose }: { embedding: EmbeddingSettings;
             </>
           )}
           {test && (
-            <div className={cn('rounded-lg px-3 py-2 text-sm', test.ok ? 'bg-[#E8F6EE] text-[#15803D]' : 'bg-[#FDECEC] text-[#B42318]')} role="status">
+            <div className={cn('rounded-lg px-3 py-2 text-sm', test.ok ? 'bg-good-bg text-good-fg' : 'bg-bad-bg text-bad-fg')} role="status">
               {test.text}
             </div>
           )}

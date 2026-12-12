@@ -21,9 +21,9 @@ const TONE: Record<Tone, string> = {
   human: 'bg-human-bg text-human-fg',
   ad: 'bg-ad-bg text-ad-fg',
   warn: 'bg-warn-bg text-warn-fg',
-  neutral: 'bg-muted text-[#3A3A47]',
-  ok: 'bg-[#E8F6EE] text-[#15803D]',
-  hot: 'bg-[#FDECEC] text-[#B42318]',
+  neutral: 'bg-muted text-ink-2',
+  ok: 'bg-good-bg text-good-fg',
+  hot: 'bg-bad-bg text-bad-fg',
 }
 
 export function Tag({ tone, children, className }: { tone: Tone; children: React.ReactNode; className?: string }) {

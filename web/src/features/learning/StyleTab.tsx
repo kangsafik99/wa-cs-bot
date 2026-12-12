@@ -113,7 +113,7 @@ export function StyleTab() {
               </div>
             )}
             {aiError && (
-              <div className="rounded-lg bg-[#FDECEC] px-3 py-2 text-xs text-[#B42318]">
+              <div className="rounded-lg bg-bad-bg px-3 py-2 text-xs text-bad-fg">
                 {aiError}{' '}
                 <Link to="/pengaturan#provider-ai" className="font-semibold underline">
                   Cek Provider AI

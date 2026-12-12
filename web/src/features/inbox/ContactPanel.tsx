@@ -28,7 +28,7 @@ export function ContactInfo({ contact, messageCount, capi }: { contact: Contact;
         <div className="rounded-xl bg-background p-2.5">
           <div className="text-xs text-muted-foreground">Skor lead</div>
           <div
-            className={cn('text-lg font-bold', contact.lead_score == null && 'text-muted-foreground', !!contact.hot_lead && 'text-[#B42318]')}
+            className={cn('text-lg font-bold', contact.lead_score == null && 'text-muted-foreground', !!contact.hot_lead && 'text-bad-fg')}
             title={contact.lead_score == null ? 'Skor dari AI muncul setelah agen membuat draf untuk kontak ini' : 'Skor minat beli dari AI (0–100)'}
           >
             {contact.lead_score ?? '—'}
@@ -119,7 +119,7 @@ function LearningToggle({ contact }: { contact: Contact }) {
       {excluded && <p className="text-xs text-muted-foreground">Chat kontak ini tidak dipakai sebagai contoh belajar agen.</p>}
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button variant="outline" className="h-10 w-full font-medium text-[#5E5E6E]" aria-pressed={excluded} onClick={toggle} disabled={busy}>
+          <Button variant="outline" className="h-10 w-full font-medium text-ink-3" aria-pressed={excluded} onClick={toggle} disabled={busy}>
             {excluded ? 'Ikutkan lagi sebagai bahan belajar' : 'Kecualikan dari bahan belajar'}
           </Button>
         </TooltipTrigger>
@@ -148,7 +148,7 @@ function SourceSection({ contact }: { contact: Contact }) {
           <div className="flex items-center gap-2">
             <Tag tone="ad">Iklan CTWA</Tag>
             {contact.ctwa_clid ? (
-              <span className="inline-flex items-center gap-1 font-medium text-[#15803D]">
+              <span className="inline-flex items-center gap-1 font-medium text-good-fg">
                 Click ID <Check className="size-3.5" aria-label="ada" />
               </span>
             ) : (
@@ -157,7 +157,7 @@ function SourceSection({ contact }: { contact: Contact }) {
               </span>
             )}
           </div>
-          {contact.ad_headline && <div className="text-[#3A3A47]">“{contact.ad_headline}”</div>}
+          {contact.ad_headline && <div className="text-ink-2">“{contact.ad_headline}”</div>}
           {contact.ctwa_clid && (
             <button
               type="button"
@@ -183,7 +183,7 @@ function SourceSection({ contact }: { contact: Contact }) {
           {contact.ad_clicked_at && <div className="text-xs text-muted-foreground">Klik iklan terakhir {formatDateTime(contact.ad_clicked_at)}</div>}
         </>
       ) : (
-        <div className="text-[#3A3A47]">Organik</div>
+        <div className="text-ink-2">Organik</div>
       )}
       <div className="text-xs text-muted-foreground">Pertama chat {formatDay(contact.first_seen_at)}</div>
     </div>
@@ -191,7 +191,7 @@ function SourceSection({ contact }: { contact: Contact }) {
 }
 
 const EV_STATUS: Record<CapiStatus, { label: string; cls: string }> = {
-  sent: { label: 'Terkirim', cls: 'text-[#15803D] font-medium' },
+  sent: { label: 'Terkirim', cls: 'text-good-fg font-medium' },
   pending: { label: 'Antri', cls: 'text-warn-fg font-medium' },
   failed: { label: 'Gagal', cls: 'text-destructive font-medium' },
 }

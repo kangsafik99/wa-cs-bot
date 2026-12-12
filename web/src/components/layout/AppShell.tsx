@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, Bell, Clock, FileText, LogOut, MessageCircle, Settings, TrendingUp, Wifi } from 'lucide-react'
+import { AlertTriangle, Bell, Clock, FileText, LogOut, MessageCircle, Monitor, Moon, Settings, Sun, TrendingUp, Wifi } from 'lucide-react'
 import { cn } from 'cn'
 import { api } from '@/lib/api'
 import { qk, useNotifications, useOverview, useQueues, useWa } from '@/lib/queries'
@@ -9,11 +9,12 @@ import { MODE_LABEL, formatListTime } from '@/lib/format'
 import type { AppNotification, WaStatus } from '@/lib/types'
 import { Button } from '@/components/ui/button'
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { NAV, titleFor } from './nav'
 import { ErrorBoundary } from './ErrorBoundary'
+import { useTheme, type ThemePref } from '@/lib/theme'
 
 const WA_PILL: Record<WaStatus, { label: string; short: string; dot: string }> = {
   open: { label: 'WhatsApp terhubung', short: 'WA', dot: 'bg-ok' },
@@ -26,7 +27,7 @@ export function Pill({ children, className, ...rest }: React.ComponentProps<'spa
   return (
     <span
       className={cn(
-        'inline-flex h-8 items-center gap-1.5 rounded-full border bg-card px-3 text-xs font-medium text-[#3A3A47] whitespace-nowrap',
+        'inline-flex h-8 items-center gap-1.5 rounded-full border bg-card px-3 text-xs font-medium text-ink-2 whitespace-nowrap',
         className,
       )}
       {...rest}
@@ -48,7 +49,7 @@ function StatusPills({ socketOk }: { socketOk: boolean }) {
   const mode = overview.data?.agentMode ?? 'belajar'
   const ai = overview.data?.ai
   const aiDot = !ai?.configured
-    ? 'bg-[#C9C9D6]'
+    ? 'bg-faint'
     : ai.healthy === true
       ? 'bg-ok'
       : ai.healthy === 'degraded'
@@ -86,7 +87,7 @@ function StatusPills({ socketOk }: { socketOk: boolean }) {
         <TooltipContent>{aiTip}</TooltipContent>
       </Tooltip>
       {!socketOk && (
-        <Pill className="border-[#F3C79B] bg-warn-bg text-warn-fg">
+        <Pill className="border-warn-border bg-warn-bg text-warn-fg">
           <Dot className="bg-late animate-pulse" />
           Realtime terputus
         </Pill>
@@ -98,6 +99,7 @@ function StatusPills({ socketOk }: { socketOk: boolean }) {
 function UserMenu() {
   const qc = useQueryClient()
   const navigate = useNavigate()
+  const { pref, setPref } = useTheme()
   async function logout() {
     try {
       await api('/auth/logout', { body: {} })
@@ -123,6 +125,20 @@ function UserMenu() {
         <DropdownMenuItem onSelect={() => navigate('/pengaturan')}>
           <Settings /> Pengaturan
         </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Tema</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={pref} onValueChange={(v) => setPref(v as ThemePref)}>
+          <DropdownMenuRadioItem value="light" onSelect={(e) => e.preventDefault()}>
+            <Sun /> Terang
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="dark" onSelect={(e) => e.preventDefault()}>
+            <Moon /> Gelap
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="system" onSelect={(e) => e.preventDefault()}>
+            <Monitor /> Ikuti sistem
+          </DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={logout}>
           <LogOut /> Keluar
         </DropdownMenuItem>
@@ -139,7 +155,7 @@ function RailLink({ item, badge }: { item: (typeof NAV)[number]; badge?: number 
       end={item.to === '/'}
       className={({ isActive }) =>
         cn(
-          'relative flex min-h-11 flex-col items-center gap-1 rounded-xl px-1 py-2 text-[11px] font-medium text-sidebar-foreground transition-colors hover:bg-[#F0F0F6] hover:text-foreground',
+          'relative flex min-h-11 flex-col items-center gap-1 rounded-xl px-1 py-2 text-[11px] font-medium text-sidebar-foreground transition-colors hover:bg-soft hover:text-foreground',
           isActive && 'bg-sidebar-accent text-sidebar-accent-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
           item.bottom && 'mt-auto',
         )

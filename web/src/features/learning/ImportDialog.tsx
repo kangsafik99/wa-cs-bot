@@ -114,7 +114,7 @@ export function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
 
         {!preview ? (
           <div className="flex flex-col gap-3 text-[13px]">
-            <ol className="list-decimal space-y-1 rounded-xl bg-background p-3 pl-7 text-[#3A3A47]">
+            <ol className="list-decimal space-y-1 rounded-xl bg-background p-3 pl-7 text-ink-2">
               <li>Di HP, buka chat pelanggan di WhatsApp.</li>
               <li>
                 Ketuk menu <strong>⋮</strong> (Android) atau nama kontak (iPhone) → <strong>Lainnya</strong> → <strong>Ekspor chat</strong>.
@@ -143,14 +143,14 @@ export function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
           </div>
         ) : (
           <div className="flex flex-col gap-3 text-[13px]">
-            <div className="rounded-xl bg-background px-3 py-2 text-xs text-[#3A3A47]">
+            <div className="rounded-xl bg-background px-3 py-2 text-xs text-ink-2">
               <strong className="font-semibold">{preview.filename}</strong> · {preview.messages.toLocaleString('id-ID')} pesan · {fmtDate(preview.firstTs)} – {fmtDate(preview.lastTs)}
             </div>
             <fieldset className="flex flex-col gap-1.5">
               <legend className="mb-1 text-xs font-semibold text-muted-foreground">Pengirim pihak bisnis</legend>
               {preview.participants.map((p) => (
                 <label key={p.name} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3 hover:bg-muted/60 has-[:checked]:border-primary has-[:checked]:bg-accent/40">
-                  <input type="checkbox" className="size-4 accent-[#5046E5]" checked={names.includes(p.name)} onChange={() => toggle(p.name)} />
+                  <input type="checkbox" className="size-4 accent-primary" checked={names.includes(p.name)} onChange={() => toggle(p.name)} />
                   <span className="min-w-0 flex-1 truncate font-medium">{p.name}</span>
                   <span className="text-xs tabular-nums text-muted-foreground">{p.count.toLocaleString('id-ID')} pesan</span>
                 </label>
@@ -167,7 +167,7 @@ export function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                 </p>
                 {dry.samples.map((s, i) => (
                   <div key={i} className="flex flex-col gap-0.5 rounded-lg bg-background p-2 text-xs">
-                    <span className="line-clamp-2 whitespace-pre-line text-[#3A3A47]">
+                    <span className="line-clamp-2 whitespace-pre-line text-ink-2">
                       <span className="font-semibold text-muted-foreground">Pelanggan: </span>
                       {s.question}
                     </span>

@@ -149,7 +149,7 @@ export function HoursCard() {
       desc="Di luar jam kerja, pelanggan menerima pesan di bawah sekali per periode tutup. Agen tidak membuat draf atau membalas sampai jam buka, dan chat tetap di antrian Perlu dibalas."
       right={
         data?.settings.enabled ? (
-          <Badge variant="outline" className={data.openNow ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-amber-200 bg-amber-50 text-amber-700'}>
+          <Badge variant="outline" className={data.openNow ? 'border-good-border bg-good-bg text-good-fg' : 'border-warn-border bg-warn-bg text-warn-fg'}>
             {data.openNow ? 'Sedang buka' : 'Sedang tutup'}
           </Badge>
         ) : null

@@ -101,7 +101,7 @@ export function ExamplesTab({ onImport }: { onImport: () => void }) {
               }}
               className={cn(
                 'inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors',
-                filter === f.key ? 'border-primary bg-accent text-accent-foreground' : 'bg-card text-[#3A3A47] hover:bg-muted',
+                filter === f.key ? 'border-primary bg-accent text-accent-foreground' : 'bg-card text-ink-2 hover:bg-muted',
               )}
             >
               {f.key === 'unggulan' && <Star className="size-3.5" aria-hidden />}
@@ -140,20 +140,20 @@ export function ExamplesTab({ onImport }: { onImport: () => void }) {
           )}
         </div>
       ) : (
-        <ul className={cn('flex flex-col border-t border-[#F0F0F5]', isFetching && 'opacity-70')} aria-label="Daftar contoh">
+        <ul className={cn('flex flex-col border-t border-line-soft', isFetching && 'opacity-70')} aria-label="Daftar contoh">
           {data.items.map((e) => (
-            <li key={e.id} className="flex gap-3 border-b border-[#F0F0F5] px-4 py-3 last:border-0">
+            <li key={e.id} className="flex gap-3 border-b border-line-soft px-4 py-3 last:border-0">
               <div className="flex min-w-0 flex-1 flex-col gap-1.5 text-[13px]">
                 <div className="flex gap-2">
                   <span className="w-[68px] shrink-0 pt-0.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Pelanggan</span>
-                  <p className="min-w-0 whitespace-pre-line break-words text-[#3A3A47]">{e.question}</p>
+                  <p className="min-w-0 whitespace-pre-line break-words text-ink-2">{e.question}</p>
                 </div>
                 <div className="flex gap-2">
                   <span className="w-[68px] shrink-0 pt-0.5 text-[11px] font-semibold tracking-wide text-accent-foreground uppercase">CS</span>
                   <p className="min-w-0 whitespace-pre-line break-words font-medium">{e.answer}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-[76px] text-xs text-muted-foreground">
-                  <span className="rounded-md bg-[#F1F1F5] px-1.5 py-0.5 font-medium text-[#3A3A47]">{SOURCE_LABEL[e.source]}</span>
+                  <span className="rounded-md bg-soft px-1.5 py-0.5 font-medium text-ink-2">{SOURCE_LABEL[e.source]}</span>
                   {e.contact_id && <span>{displayName({ id: e.contact_id, name: e.contact_name, phone: e.contact_phone })}</span>}
                   <span>{formatUpdated(e.a_ts ?? e.created_at)}</span>
                 </div>
@@ -162,7 +162,7 @@ export function ExamplesTab({ onImport }: { onImport: () => void }) {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className={cn('size-9', e.starred && 'text-[#B45309]')}
+                  className={cn('size-9', e.starred && 'text-warn-fg')}
                   aria-pressed={e.starred}
                   aria-label={e.starred ? 'Hapus dari unggulan' : 'Tandai sebagai contoh unggulan'}
                   title={e.starred ? 'Contoh unggulan (diprioritaskan)' : 'Tandai unggulan'}
@@ -180,7 +180,7 @@ export function ExamplesTab({ onImport }: { onImport: () => void }) {
       )}
 
       {total > EXAMPLES_PAGE && (
-        <div className="flex items-center justify-end gap-2 border-t border-[#F0F0F5] px-4 py-2.5 text-xs text-muted-foreground">
+        <div className="flex items-center justify-end gap-2 border-t border-line-soft px-4 py-2.5 text-xs text-muted-foreground">
           <span className="mr-auto tabular-nums">
             {page * EXAMPLES_PAGE + 1}–{Math.min(total, (page + 1) * EXAMPLES_PAGE)} dari {total}
           </span>

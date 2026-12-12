@@ -60,7 +60,7 @@ function Bubble({ m }: { m: Message }) {
       )}
       {m.text}
       {unsupported && <span className="text-muted-foreground italic">[{m.type || 'pesan'} tidak didukung]</span>}
-      <div className={cn('mt-1 flex items-center gap-1 text-[11px] text-[#5E5E6E]', !out && 'text-muted-foreground')}>
+      <div className={cn('mt-1 flex items-center gap-1 text-[11px] text-ink-3', !out && 'text-muted-foreground')}>
         {out && <span>{senderLabel(m)} ·</span>}
         <span>{formatTime(m.ts)}</span>
         <StatusMark m={m} />
@@ -131,7 +131,7 @@ function MessageList({ detail, onLoadOlder, loadingOlder, hasOlder }: {
         nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
         prevHeight.current = el.scrollHeight
       }}
-      className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-[#FAFAFC] px-4 py-4 md:px-5"
+      className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-subtle px-4 py-4 md:px-5"
       aria-live="polite"
     >
       {hasOlder && (

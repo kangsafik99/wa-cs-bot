@@ -78,7 +78,7 @@ function SourcesCard({ onOpen, onAdd }: { onOpen: (id: number) => void; onAdd: (
           </span>
         )}
         {stats && (
-          <span className="ml-auto rounded-full border px-2.5 py-1 text-xs font-medium text-[#3A3A47]">
+          <span className="ml-auto rounded-full border px-2.5 py-1 text-xs font-medium text-ink-2">
             Pencarian: {stats.searchMode === 'hybrid' ? 'embedding + kata kunci' : 'kata kunci (FTS5)'}
           </span>
         )}
@@ -111,7 +111,7 @@ function SourcesCard({ onOpen, onAdd }: { onOpen: (id: number) => void; onAdd: (
         <div className="overflow-x-auto">
           <table className="w-full text-[13px] sm:min-w-[520px]">
             <thead>
-              <tr className="border-b border-[#F0F0F5] text-left text-xs text-muted-foreground">
+              <tr className="border-b border-line-soft text-left text-xs text-muted-foreground">
                 <th scope="col" className="px-4 py-2.5 font-semibold sm:w-[42%]">Sumber</th>
                 <th scope="col" className="px-4 py-2.5 font-semibold">Jenis</th>
                 <th scope="col" className="hidden px-4 py-2.5 font-semibold sm:table-cell">Potongan</th>
@@ -123,7 +123,7 @@ function SourcesCard({ onOpen, onAdd }: { onOpen: (id: number) => void; onAdd: (
               {data.sources.map((s) => (
                 <tr
                   key={s.id}
-                  className="cursor-pointer border-b border-[#F0F0F5] last:border-0 hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
+                  className="cursor-pointer border-b border-line-soft last:border-0 hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
                   tabIndex={0}
                   onClick={() => onOpen(s.id)}
                   onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onOpen(s.id))}

@@ -14,7 +14,7 @@ export const QUEUES: { key: QueueKey; label: string; hint?: string }[] = [
 ]
 
 export const LABELS: { key: QueueKey; label: string; dot: string; hint?: string }[] = [
-  { key: 'iklan', label: 'Dari Iklan', dot: 'bg-[#2563EB]' },
+  { key: 'iklan', label: 'Dari Iklan', dot: 'bg-ad-dot' },
   { key: 'hot', label: 'Hot lead', dot: 'bg-danger' },
   { key: 'closing', label: 'Closing', dot: 'bg-ok' },
 ]
@@ -43,7 +43,7 @@ export function QueuePanel({ value, onChange }: { value: QueueKey; onChange: (k:
         aria-current={active ? 'true' : undefined}
         onClick={() => onChange(k)}
         className={cn(
-          'flex min-h-9 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-[13px] text-[#3A3A47] hover:bg-[#F3F3F8]',
+          'flex min-h-9 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-left text-[13px] text-ink-2 hover:bg-soft',
           active && 'bg-accent font-semibold text-accent-foreground hover:bg-accent',
         )}
       >
@@ -77,7 +77,7 @@ export function QueueChips({ value, onChange }: { value: QueueKey; onChange: (k:
             aria-selected={active}
             onClick={() => onChange(q.key)}
             className={cn(
-              'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border bg-card px-3 text-xs font-medium whitespace-nowrap text-[#3A3A47]',
+              'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border bg-card px-3 text-xs font-medium whitespace-nowrap text-ink-2',
               active && 'border-transparent bg-accent text-accent-foreground',
             )}
           >

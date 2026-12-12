@@ -44,6 +44,8 @@ Spesifikasi lengkap dan urutan fase ada di [CLAUDE.md](CLAUDE.md).
 - Fase 9: image Docker pindah ke **Node 26** (LTS terbaru), panduan deploy Easypanel lengkap
   (volume, env, domain, update, backup, reset password, masalah umum). Healthcheck, shutdown rapi,
   dan data yang bertahan setelah restart sudah diuji di container.
+- **Mode gelap**: pilih Terang / Gelap / Ikuti sistem dari menu admin (tombol **AD** di kanan
+  atas). Default mengikuti pengaturan HP/komputer; pilihan disimpan per browser.
 
 ## Jalankan lokal
 
@@ -374,6 +376,11 @@ Butuh: Dataset ID (Events Manager), access token dengan izin `whatsapp_business_
   langsung "gagal" dan bisa dikirim ulang dari Log CAPI. Access token hanya dikirim di URL request
   ke Meta, tidak disimpan di log/payload. `test_event_code` ikut di semua event selama terisi.
   Untuk uji lokal, `META_GRAPH_BASE` bisa diarahkan ke server tiruan.
+- Mode gelap: semua warna dashboard berasal dari variabel CSS di `web/src/index.css` (`:root` untuk
+  terang, `.dark` untuk gelap). Saat menambah komponen, pakai kelas token (`bg-card`,
+  `text-muted-foreground`, `text-ink-3`, `bg-good-bg`, dst.), bukan warna hex langsung. Kelas
+  `.dark` dipasang oleh skrip kecil di `web/index.html` sebelum halaman digambar, supaya tidak
+  ada kilatan tema terang. Gambar QR tetap berlatar putih agar mudah dipindai.
 - Jangan commit `.env` atau folder `data/`.
 - Index kata kunci memakai FTS5 dengan tokenizer **trigram** ditambah stemming ringan Bahasa
   Indonesia pada pertanyaan, supaya "cicilan" cocok dengan "dicicil" dan "bayar" dengan "pembayaran".

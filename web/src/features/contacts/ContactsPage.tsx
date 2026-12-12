@@ -32,7 +32,7 @@ export function ContactsPage() {
         <div className="flex flex-wrap items-center gap-3">
           <div className="mr-auto">
             <h2 className="text-base font-semibold">Kontak</h2>
-            <p className="mt-1 text-[13px] text-[#5E5E6E]">
+            <p className="mt-1 text-[13px] text-ink-3">
               {stats.data ? `${stats.data.contacts} kontak · ${stats.data.leads} hot lead (${stats.data.leadsToday} hari ini)` : '…'}
             </p>
           </div>

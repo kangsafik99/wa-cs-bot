@@ -116,7 +116,7 @@ export function SourceSheet({ id, onClose }: { id: number | null; onClose: () =>
         ) : (
           <div className="flex flex-col gap-4 p-4">
             {src.error && (
-              <div className={src.status === 'error' ? 'rounded-lg bg-[#FDECEC] px-3 py-2 text-sm text-[#B42318]' : 'rounded-lg bg-warn-bg px-3 py-2 text-sm text-warn-fg'} role="alert">
+              <div className={src.status === 'error' ? 'rounded-lg bg-bad-bg px-3 py-2 text-sm text-bad-fg' : 'rounded-lg bg-warn-bg px-3 py-2 text-sm text-warn-fg'} role="alert">
                 {src.error}
               </div>
             )}
@@ -175,7 +175,7 @@ export function SourceSheet({ id, onClose }: { id: number | null; onClose: () =>
                 <SectionLabel>Preview potongan ({data.chunks.length})</SectionLabel>
                 {data.chunks.length === 0 && <p className="text-sm text-muted-foreground">Belum ada potongan.</p>}
                 {data.chunks.map((c) => (
-                  <div key={c.id} className="rounded-xl border border-[#F0F0F5] bg-[#FAFAFC] px-3 py-2.5 text-[13px] leading-relaxed">
+                  <div key={c.id} className="rounded-xl border border-line-soft bg-subtle px-3 py-2.5 text-[13px] leading-relaxed">
                     <div className="mb-1 flex justify-between text-xs text-muted-foreground">
                       <span>#{c.idx + 1}</span>
                       <span>

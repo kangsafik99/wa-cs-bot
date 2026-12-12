@@ -23,9 +23,9 @@ function Chip({ children, tone = 'plain', title }: { children: React.ReactNode; 
       title={title}
       className={cn(
         'inline-flex max-w-full items-center truncate rounded-md border px-1.5 py-0.5 text-xs',
-        tone === 'plain' && 'border-[#F1E2D2] bg-card',
-        tone === 'warn' && 'border-[#F3C79B] bg-warn-bg font-medium text-warn-fg',
-        tone === 'bad' && 'border-[#F5C2C0] bg-[#FDECEC] font-medium text-[#B42318]',
+        tone === 'plain' && 'border-warn-border bg-card',
+        tone === 'warn' && 'border-warn-border bg-warn-bg font-medium text-warn-fg',
+        tone === 'bad' && 'border-bad-border bg-bad-bg font-medium text-bad-fg',
       )}
     >
       {children}
@@ -108,9 +108,9 @@ export function DraftCard({ draft, contactId }: { draft: ApprovalDraft; contactI
   const edited = text.trim() !== (draft.reply ?? '').trim()
 
   return (
-    <section aria-label="Draf agen menunggu persetujuan" className="mx-3 mb-3 flex flex-col gap-2.5 rounded-[14px] border border-[#F3C79B] bg-[#FFFAF4] px-3.5 py-3 md:mx-4">
+    <section aria-label="Draf agen menunggu persetujuan" className="mx-3 mb-3 flex flex-col gap-2.5 rounded-[14px] border border-warn-border bg-warn-surface px-3.5 py-3 md:mx-4">
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
-        <strong className="mr-1 text-[13px] text-[#9A3412]">Draf agen menunggu persetujuan</strong>
+        <strong className="mr-1 text-[13px] text-warn-fg">Draf agen menunggu persetujuan</strong>
         {draft.confidence !== null && <Chip>Keyakinan {fmtNum(draft.confidence)}</Chip>}
         {sources.length > 0 && <Chip title={sources.join(', ')}>Sumber: {sources.slice(0, 2).join(', ')}{sources.length > 2 ? ` +${sources.length - 2}` : ''}</Chip>}
         {draft.grounded === false && <Chip tone="warn">Tidak berdasar knowledge</Chip>}
@@ -137,7 +137,7 @@ export function DraftCard({ draft, contactId }: { draft: ApprovalDraft; contactI
         <p className="max-h-48 overflow-y-auto text-sm leading-relaxed break-words whitespace-pre-wrap">{draft.reply}</p>
       )}
 
-      {draft.error && <p className="text-xs text-[#B42318]">{draft.error}</p>}
+      {draft.error && <p className="text-xs text-bad-fg">{draft.error}</p>}
 
       <div className="flex flex-wrap items-center gap-2">
         {editing ? (
@@ -159,7 +159,7 @@ export function DraftCard({ draft, contactId }: { draft: ApprovalDraft; contactI
             <Button variant="outline" className="bg-card" onClick={() => setEditing(true)} disabled={sending || busy !== null}>
               Edit lalu kirim
             </Button>
-            <Button variant="outline" className="bg-card text-[#B42318] hover:text-[#B42318]" onClick={() => setRejectOpen(true)} disabled={sending || busy !== null}>
+            <Button variant="outline" className="bg-card text-bad-fg hover:text-bad-fg" onClick={() => setRejectOpen(true)} disabled={sending || busy !== null}>
               Tolak
             </Button>
           </>

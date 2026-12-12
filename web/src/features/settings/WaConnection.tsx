@@ -12,10 +12,10 @@ import { Card } from '@/components/layout/Placeholder'
 import { Dot } from '@/components/layout/AppShell'
 
 const BADGE: Record<WaStatus, { label: string; cls: string; dot: string }> = {
-  open: { label: 'Terhubung', cls: 'bg-[#E8F6EE] text-[#15803D]', dot: 'bg-ok' },
+  open: { label: 'Terhubung', cls: 'bg-good-bg text-good-fg', dot: 'bg-ok' },
   qr: { label: 'Menunggu scan', cls: 'bg-warn-bg text-warn-fg', dot: 'bg-late' },
   connecting: { label: 'Menyambung…', cls: 'bg-warn-bg text-warn-fg', dot: 'bg-late animate-pulse' },
-  closed: { label: 'Terputus', cls: 'bg-[#FDECEC] text-destructive', dot: 'bg-danger' },
+  closed: { label: 'Terputus', cls: 'bg-bad-bg text-destructive', dot: 'bg-danger' },
 }
 
 export function WaConnection() {
