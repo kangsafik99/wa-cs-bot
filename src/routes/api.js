@@ -3,7 +3,7 @@ import QRCode from 'qrcode'
 import { wa } from '../wa/client.js'
 import { sendText } from '../wa/send.js'
 import {
-  listChats, listMessages, getContact, markRead, getStats, getQueueCounts, setContactStatus, countMessages, QUEUE_FILTERS
+  listChats, listMessages, getContact, markRead, getStats, getQueueCounts, countMessages, QUEUE_FILTERS
 } from '../db/repo.js'
 import { bus } from '../events.js'
 import { asyncRoute } from './util.js'
@@ -13,8 +13,10 @@ import { learningRouter } from './learning.js'
 import { setContactExcluded } from '../core/learning/examples.js'
 import { getAgentMode } from '../core/learning/settings.js'
 import { getHealth } from '../core/ai/index.js'
-import { getPendingDraft, approveDraft, rejectDraft, pendingApprovalCount } from '../core/agent/approval.js'
+import { getPendingDraft, approveDraft, rejectDraft, pendingApprovalCount, rateDraft } from '../core/agent/approval.js'
 import { telegramRouter } from './telegram.js'
+import { agentRouter } from './agent.js'
+import { handoverContact, returnToAgent } from '../core/handover.js'
 import { listNotifications, markNotificationsRead } from '../notify/index.js'
 
 /** Status WA untuk dashboard, QR sudah dalam bentuk gambar (data URL). */
@@ -35,6 +37,7 @@ apiRouter.use('/knowledge', knowledgeRouter)
 apiRouter.use('/ai', aiRouter)
 apiRouter.use('/learning', learningRouter)
 apiRouter.use('/telegram', telegramRouter)
+apiRouter.use('/agent', agentRouter)
 
 // ---------- koneksi WhatsApp ----------
 apiRouter.get('/wa/status', asyncRoute(async (req, res) => res.json(await waStatusForClient())))
@@ -104,6 +107,12 @@ apiRouter.post('/drafts/:id/reject', asyncRoute(async (req, res) => {
   res.json({ draft: rejectDraft(Number(req.params.id), { reason: String(req.body?.reason || ''), actor: 'admin' }) })
 }))
 
+// 👍/👎 balasan otomatis: body { rating: 'up'|'down'|null, correction? }
+apiRouter.post('/drafts/:id/rate', asyncRoute(async (req, res) => {
+  const rating = req.body?.rating ?? null
+  res.json(rateDraft(Number(req.params.id), { rating, correction: String(req.body?.correction || ''), actor: 'admin' }))
+}))
+
 // ---------- notifikasi dashboard ----------
 apiRouter.get('/notifications', asyncRoute(async (req, res) => res.json(listNotifications(Number(req.query.limit) || 30))))
 apiRouter.post('/notifications/read', asyncRoute(async (req, res) => {
@@ -130,13 +139,16 @@ apiRouter.post('/chats/:id/send', asyncRoute(async (req, res) => {
   res.json({ ok: true })
 }))
 
-// Ambil alih / kembalikan ke agen. Logika handover lengkap (timeout, notifikasi) di fase 6.
+// Ambil alih (human) / kembalikan ke agen. Ambil alih oleh admin tidak dinotifikasi
+// ke Telegram (admin sendiri yang melakukannya).
 apiRouter.post('/chats/:id/status', asyncRoute(async (req, res) => {
   const id = Number(req.params.id)
   if (!getContact(id)) return res.status(404).json({ error: 'Kontak tidak ditemukan' })
-  const contact = setContactStatus(id, String(req.body?.status || ''))
-  bus.emit('contact:update', { contact })
-  res.json({ contact })
+  const status = String(req.body?.status || '')
+  if (status === 'human') handoverContact(id, { reason: 'Diambil alih admin', by: 'admin', notify: false })
+  else if (status === 'agent') returnToAgent(id, { by: 'admin' })
+  else return res.status(400).json({ error: 'Status tidak valid' })
+  res.json({ contact: getContact(id) })
 }))
 
 // Kecualikan / ikutkan kontak sebagai bahan belajar.

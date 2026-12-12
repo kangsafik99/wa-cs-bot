@@ -24,7 +24,7 @@ const fmtDateTime = (ts: number) => new Date(ts * 1000).toLocaleString('id-ID', 
 const STAGES: { mode: AgentMode; title: string; desc: string; phase?: string }[] = [
   { mode: 'belajar', title: '1 · Belajar', desc: 'Manusia menjawab semua chat, agen diam-diam membuat draf bayangan yang dinilai.' },
   { mode: 'persetujuan', title: '2 · Persetujuan', desc: 'Setiap draf menunggu Kirim, Edit, atau Tolak dari admin.' },
-  { mode: 'otomatis', title: '3 · Otomatis', desc: 'Agen membalas sendiri, kecuali kena aturan pengecualian.', phase: 'fase 6' },
+  { mode: 'otomatis', title: '3 · Otomatis', desc: 'Agen membalas sendiri, kecuali kena aturan pengecualian.' },
 ]
 
 export function ReadinessPage() {
@@ -144,8 +144,50 @@ function StagesCard({ data }: { data: Readiness }) {
             partial={data.approval.count < t.approvalWindow ? data.approval.count / t.approvalWindow : undefined}
           />
         </div>
+      ) : data.mode === 'otomatis' ? (
+        <AutoQuality data={data} />
       ) : null}
     </Card>
+  )
+}
+
+/** Mode Otomatis: kualitas balasan menurut penilaian admin, dan saran turun jika terlalu banyak dinilai buruk. */
+function AutoQuality({ data }: { data: Readiness }) {
+  const qc = useQueryClient()
+  const [busy, setBusy] = useState(false)
+  const th = data.thumbs
+  const t = data.thresholds
+  async function lower() {
+    setBusy(true)
+    try {
+      await api('/learning/mode', { method: 'PUT', body: { mode: 'persetujuan' } })
+      toast.success('Mode agen sekarang Persetujuan')
+      qc.invalidateQueries({ queryKey: ['learning'] })
+      qc.invalidateQueries({ queryKey: qk.overview })
+    } catch (err) {
+      toast.error((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className={cn('flex flex-col gap-3 rounded-xl px-4 py-3.5', data.otomatis.tooManyDown ? 'bg-[#FDECEC]' : 'bg-background')}>
+      <div className="text-sm font-semibold">Kualitas balasan otomatis</div>
+      <p className="text-[13px] text-[#3A3A47]">
+        {th.sent.toLocaleString('id-ID')} balasan terkirim otomatis ({th.today} hari ini) · {th.unrated} belum dinilai.{' '}
+        {th.downRate === null
+          ? 'Nilai balasan agen dengan tombol jempol di percakapan.'
+          : `${num1(th.downRate)}% dinilai buruk dari ${th.count} balasan terakhir yang dinilai (batas ${t.maxDownRate}%).`}
+      </p>
+      {data.otomatis.tooManyDown && (
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-[13px] font-medium text-[#B42318]">Terlalu banyak balasan dinilai buruk. Pertimbangkan kembali ke mode Persetujuan.</span>
+          <Button variant="outline" className="bg-card" onClick={lower} disabled={busy}>
+            Turun ke Persetujuan
+          </Button>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -261,11 +303,19 @@ function StatTiles({ data }: { data: Readiness }) {
         }
         hint={sh.avg === null ? 'belum ada draf dinilai' : `isi ${num1(sh.avgContent ?? 0)} · gaya ${num1(sh.avgStyle ?? 0)} · ${sh.count} terakhir`}
       />
-      <Tile
-        label="Disetujui tanpa edit"
-        value={ap.rate === null ? '—' : `${num1(ap.rate)}%`}
-        hint={ap.rate === null ? 'dihitung di mode Persetujuan' : `${ap.approved} tanpa edit · ${ap.edited} diedit · ${ap.rejected} ditolak`}
-      />
+      {data.mode === 'otomatis' ? (
+        <Tile
+          label="Balasan otomatis dinilai buruk"
+          value={data.thumbs.downRate === null ? '—' : `${num1(data.thumbs.downRate)}%`}
+          hint={data.thumbs.downRate === null ? `${data.thumbs.sent} terkirim, belum ada yang dinilai` : `${data.thumbs.up} bagus · ${data.thumbs.down} buruk · ${data.thumbs.sent} terkirim`}
+        />
+      ) : (
+        <Tile
+          label="Disetujui tanpa edit"
+          value={ap.rate === null ? '—' : `${num1(ap.rate)}%`}
+          hint={ap.rate === null ? 'dihitung di mode Persetujuan' : `${ap.approved} tanpa edit · ${ap.edited} diedit · ${ap.rejected} ditolak`}
+        />
+      )}
       {data.mode === 'belajar' ? (
         <Tile
           label="Draf bayangan"
@@ -290,6 +340,8 @@ const STATUS: Record<DraftStatus, [string, string]> = {
   diedit: ['Diedit', 'bg-warn-bg text-warn-fg'],
   ditolak: ['Ditolak', 'bg-[#FDECEC] text-[#B42318]'],
   didahului: ['Didahului CS', 'bg-[#F1F1F5] text-[#5E5E6E]'],
+  otomatis: ['Terkirim otomatis', 'bg-[#E8F6EE] text-[#15803D]'],
+  handover: ['Dialihkan ke CS', 'bg-warn-bg text-warn-fg'],
 }
 const APPROVAL_STATUS: Partial<Record<DraftStatus, string>> = { menunggu: 'Menunggu admin' }
 
@@ -321,11 +373,11 @@ function DraftsCard({ mode }: { mode: AgentMode }) {
     <Card className="min-w-0 flex-[2_1_520px] gap-0 overflow-hidden p-0">
       <div className="flex flex-wrap items-start gap-3 px-4 pt-4 pb-2">
         <div className="min-w-0 flex-[1_1_240px]">
-          <h2 className="text-[15px] font-semibold">{kind === 'shadow' ? 'Draf bayangan terakhir' : 'Draf persetujuan terakhir'}</h2>
+          <h2 className="text-[15px] font-semibold">{kind === 'shadow' ? 'Draf bayangan terakhir' : 'Draf persetujuan & otomatis terakhir'}</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
             {kind === 'shadow'
               ? 'Tidak pernah dikirim ke pelanggan. Dibandingkan dengan balasan CS setelah CS membalas.'
-              : 'Hanya terkirim setelah admin mengklik Kirim. Draf yang diedit menjadi contoh baru.'}
+              : 'Mode Persetujuan: terkirim setelah admin mengklik Kirim. Mode Otomatis: terkirim sendiri kecuali kena aturan pengecualian.'}
           </p>
         </div>
         <div role="tablist" aria-label="Jenis draf" className="flex rounded-lg bg-muted p-0.5 text-xs font-medium">
@@ -458,6 +510,18 @@ function DraftDialog({ draft: d, onClose }: { draft: ShadowDraft | null; onClose
                 {d.status === 'ditolak' && (
                   <p className="rounded-lg bg-[#FDECEC] px-3 py-2 text-xs text-[#B42318]">Ditolak{d.reject_reason ? `: ${d.reject_reason}` : ' tanpa alasan'}.</p>
                 )}
+                {d.guard_reason && <p className="rounded-lg bg-warn-bg px-3 py-2 text-xs text-warn-fg">Masuk antrian karena: {d.guard_reason}</p>}
+                {d.status === 'otomatis' && d.final_reply && (
+                  <Bubble who={`Dikirim otomatis oleh agen${d.rating ? ` · dinilai ${d.rating === 'up' ? 'bagus' : 'buruk'}` : ''}`} tone="human">
+                    {d.final_reply}
+                  </Bubble>
+                )}
+                {d.correction && (
+                  <Bubble who="Jawaban koreksi admin (jadi contoh)" tone="human">
+                    {d.correction}
+                  </Bubble>
+                )}
+                {d.status === 'handover' && <p className="text-xs text-muted-foreground">Pelanggan minta bicara dengan manusia, jadi chat dialihkan ke CS dan draf tidak dipakai.</p>}
                 {d.status === 'kedaluwarsa' && <p className="text-xs text-muted-foreground">Pelanggan mengirim pesan baru sebelum draf diproses, jadi draf baru dibuat.</p>}
                 {d.status === 'menunggu' && (
                   <Button variant="outline" asChild className="self-start">

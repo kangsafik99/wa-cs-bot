@@ -18,11 +18,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { ContactAvatar } from './parts'
 import { ContactInfo } from './ContactPanel'
 import { DraftCard } from '@/features/approval/DraftCard'
+import { AutoRating } from '@/features/approval/AutoRating'
 
 /** "Agen", "Agen · disetujui Admin", "Agen · diedit Admin", "Admin (dari HP)", ... */
 function senderLabel(m: Message) {
   if (m.sender === 'bot' && m.draft_status === 'disetujui') return 'Agen · disetujui Admin'
   if (m.sender === 'bot' && m.draft_status === 'diedit') return 'Agen · diedit Admin'
+  if (m.sender === 'bot' && m.draft_status === 'otomatis') return 'Agen · otomatis'
   return SENDER_LABEL[m.sender]
 }
 
@@ -62,6 +64,7 @@ function Bubble({ m }: { m: Message }) {
         <StatusMark m={m} />
         {m.status === 'failed' && <span className="text-destructive">Gagal terkirim</span>}
       </div>
+      {m.sender === 'bot' && m.draft_status === 'otomatis' && <AutoRating m={m} />}
     </div>
   )
 }

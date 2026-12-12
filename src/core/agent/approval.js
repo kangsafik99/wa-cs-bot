@@ -54,6 +54,9 @@ export function presentDraft(d) {
     decided_at: d.decided_at,
     telegram_at: d.telegram_at,
     reminders: d.reminders,
+    rating: d.rating ?? null,
+    correction: d.correction ?? null,
+    rated_at: d.rated_at ?? null,
     created_at: d.created_at,
     updated_at: d.updated_at
   }
@@ -155,7 +158,9 @@ function statusMessage(status) {
     ditolak: 'Draf sudah ditolak',
     kedaluwarsa: 'Draf kedaluwarsa karena pelanggan mengirim pesan baru',
     didahului: 'Draf didahului balasan manusia',
-    gagal: 'Draf gagal dibuat'
+    gagal: 'Draf gagal dibuat',
+    otomatis: 'Draf sudah dikirim otomatis oleh agen',
+    handover: 'Chat sudah dialihkan ke CS manusia'
   }
   return M[status] || 'Draf tidak bisa diproses'
 }
@@ -186,4 +191,61 @@ export function approvalStats(window = 50) {
 
 export function pendingApprovalCount() {
   return getDb().prepare(`SELECT COUNT(*) n FROM drafts WHERE kind = 'approval' AND status = 'menunggu'`).get().n
+}
+
+// ---------- penilaian balasan otomatis (👍/👎) ----------
+/**
+ * Admin menilai balasan yang dikirim agen sendiri (mode Otomatis).
+ * 👎 boleh disertai jawaban koreksi; koreksi itu disimpan sebagai contoh baru.
+ * @param {{rating: 'up'|'down'|null, correction?: string, actor?: string}} p  rating null = hapus penilaian
+ */
+export function rateDraft(id, { rating, correction = '', actor = 'admin' }) {
+  const db = getDb()
+  const d = getRow(id)
+  if (!d || d.status !== 'otomatis') throw httpError(404, 'Balasan otomatis tidak ditemukan')
+  if (rating !== null && rating !== 'up' && rating !== 'down') throw httpError(400, 'Penilaian harus up atau down')
+  const fix = rating === 'down' ? String(correction || '').trim().slice(0, MAX_REPLY) : ''
+  db.prepare('UPDATE drafts SET rating = ?, correction = ?, rated_at = ?, updated_at = ? WHERE id = ?').run(
+    rating,
+    fix || null,
+    rating ? now() : null,
+    now(),
+    id
+  )
+  let example = null
+  const contact = getContact(d.contact_id)
+  if (fix && contact && !contact.exclude_learning) {
+    try {
+      example = addExample({ question: d.question, answer: fix, source: 'correction', contactId: contact.id })
+    } catch (err) {
+      log.error({ err, draftId: id }, 'gagal menyimpan koreksi sebagai contoh')
+    }
+  }
+  log.info({ draftId: id, rating, correction: Boolean(fix), actor }, 'balasan otomatis dinilai')
+  emit(d)
+  return { draft: presentDraft(getRow(id)), exampleId: example?.id ?? null }
+}
+
+/** Tingkat 👎 pada N balasan otomatis terakhir yang sudah dinilai. */
+export function thumbsStats(window = 50) {
+  const db = getDb()
+  const rows = db
+    .prepare(`SELECT rating FROM drafts WHERE status = 'otomatis' AND rating IS NOT NULL ORDER BY rated_at DESC, id DESC LIMIT ?`)
+    .all(window)
+  const down = rows.filter((r) => r.rating === 'down').length
+  const sent = db.prepare(`SELECT COUNT(*) n FROM drafts WHERE status = 'otomatis'`).get().n
+  const unrated = db.prepare(`SELECT COUNT(*) n FROM drafts WHERE status = 'otomatis' AND rating IS NULL`).get().n
+  const today = db
+    .prepare(`SELECT COUNT(*) n FROM drafts WHERE status = 'otomatis' AND decided_at >= ?`)
+    .get(Math.floor(new Date().setHours(0, 0, 0, 0) / 1000)).n
+  return {
+    count: rows.length,
+    window,
+    up: rows.length - down,
+    down,
+    downRate: rows.length ? Math.round((down / rows.length) * 1000) / 10 : null,
+    sent,
+    unrated,
+    today
+  }
 }

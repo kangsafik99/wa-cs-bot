@@ -6,6 +6,7 @@ import { WaConnection } from './WaConnection'
 import { AiProvidersCard } from './AiProviders'
 import { LearningSettingsCard } from './LearningSettings'
 import { TelegramSettingsCard } from './TelegramSettings'
+import { GuardrailsCard, HandoverCard, MenuCard } from './AgentRules'
 
 export function SettingsPage() {
   const { hash } = useLocation()
@@ -21,13 +22,18 @@ export function SettingsPage() {
       <WaConnection />
       <AiProvidersCard />
       <LearningSettingsCard />
+      <GuardrailsCard />
+      <HandoverCard />
+      <MenuCard />
       <TelegramSettingsCard />
       <PasswordCard />
-      <PhaseNotice phase="fase 6–8">
+      <PhaseNotice phase="fase 7–8">
         Pengaturan berikut disimpan di database dan berlaku tanpa restart begitu fiturnya dibangun.
       </PhaseNotice>
-      <SkeletonCard title="Aturan pengecualian" desc="Di mode Otomatis, chat yang kena aturan ini masuk antrian persetujuan." rows={2} />
-      <SkeletonCard title="Meta Conversions API" rows={3} />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <SkeletonCard title="Limit, hot lead & jam operasional" rows={3} />
+        <SkeletonCard title="Meta Conversions API" rows={3} />
+      </div>
     </Page>
   )
 }

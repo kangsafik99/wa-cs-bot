@@ -8,8 +8,8 @@ import { bus } from '../../events.js'
 import { hasActiveProvider } from '../ai/index.js'
 
 export const MODES = ['belajar', 'persetujuan', 'otomatis']
-// Mode yang logikanya sudah dibangun. Otomatis menyusul di fase 6.
-export const AVAILABLE_MODES = ['belajar', 'persetujuan']
+// Mode yang logikanya sudah dibangun.
+export const AVAILABLE_MODES = ['belajar', 'persetujuan', 'otomatis']
 
 const DEFAULT_LEARNING = { shadowEnabled: true, sampleRate: 1, maxGapHours: 12 }
 const DEFAULT_READINESS = {
@@ -17,7 +17,9 @@ const DEFAULT_READINESS = {
   minShadowScore: 4.0,
   shadowWindow: 30,
   minApprovalRate: 90,
-  approvalWindow: 50
+  approvalWindow: 50,
+  thumbsWindow: 50, // tingkat 👎 dihitung dari N balasan otomatis terakhir yang dinilai
+  maxDownRate: 10 // % 👎 di atas ini → dashboard menyarankan turun ke Persetujuan
 }
 
 const num = (v, min, max, def) => {
@@ -57,7 +59,9 @@ export function saveReadinessThresholds(i = {}) {
     minShadowScore: pick('minShadowScore', 1, 5, false),
     shadowWindow: pick('shadowWindow', 5, 500),
     minApprovalRate: pick('minApprovalRate', 1, 100),
-    approvalWindow: pick('approvalWindow', 5, 500)
+    approvalWindow: pick('approvalWindow', 5, 500),
+    thumbsWindow: pick('thumbsWindow', 5, 500),
+    maxDownRate: pick('maxDownRate', 1, 100)
   }
   setSetting('readiness', next)
   bus.emit('learning:update', { settings: true })

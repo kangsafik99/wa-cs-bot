@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from './api'
 import type {
   AiSettings, AppNotification, BusinessIdentity, TelegramSettings, TelegramType, ChatDetail, Contact, Example, ExampleFilter, ExampleStats, KnowledgeChunk, KnowledgeSource,
-  KnowledgeStats, LearningConfig, Overview, QueueCounts, QueueKey, Readiness, ShadowDraft, Stats, StyleInfo, WaInfo,
+  KnowledgeStats, LearningConfig, Overview, QueueCounts, QueueKey, Readiness, ShadowDraft, Stats, StyleInfo, WaInfo, Guardrails, HandoverSettings, MenuSettings,
 } from './types'
 
 export const qk = {
@@ -25,6 +25,9 @@ export const qk = {
   notifications: ['notifications'] as const,
   telegram: ['telegram'] as const,
   learningConfig: ['learning', 'config'] as const,
+  guardrails: ['agent', 'guardrails'] as const,
+  handover: ['agent', 'handover'] as const,
+  menu: ['agent', 'menu'] as const,
 }
 
 export const useMe = () =>
@@ -105,3 +108,12 @@ export const useTelegram = () =>
   })
 
 export const useLearningConfig = () => useQuery({ queryKey: qk.learningConfig, queryFn: () => api<LearningConfig>('/learning/settings') })
+
+export const useGuardrails = () =>
+  useQuery({ queryKey: qk.guardrails, queryFn: () => api<{ settings: Guardrails; defaults: Guardrails }>('/agent/guardrails') })
+
+export const useHandoverSettings = () =>
+  useQuery({ queryKey: qk.handover, queryFn: () => api<{ settings: HandoverSettings; defaults: HandoverSettings }>('/agent/handover') })
+
+export const useMenuSettings = () =>
+  useQuery({ queryKey: qk.menu, queryFn: () => api<{ settings: MenuSettings; preview: string }>('/agent/menu') })

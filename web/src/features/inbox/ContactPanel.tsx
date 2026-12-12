@@ -72,6 +72,9 @@ export function ContactInfo({ contact, messageCount }: { contact: Contact; messa
         <div>
           Ditangani <strong>{contact.status === 'human' ? 'manusia' : 'agen'}</strong> · mode {MODE_LABEL[mode]}
         </div>
+        {contact.status === 'human' && contact.status_reason && (
+          <div className="text-[13px] text-muted-foreground">Alasan: {contact.status_reason}</div>
+        )}
       </div>
       <LearningToggle contact={contact} />
     </div>

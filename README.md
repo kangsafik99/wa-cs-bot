@@ -3,7 +3,7 @@
 Agen AI customer service WhatsApp untuk bisnis sendiri (Baileys v7, Node.js).
 Spesifikasi lengkap dan urutan fase ada di [CLAUDE.md](CLAUDE.md).
 
-**Status: Fase 5 (mode Persetujuan + Telegram).**
+**Status: Fase 6 (mode Otomatis + handover + menu).**
 - Fase 1: koneksi WhatsApp (QR atau pairing code), reconnect otomatis, ping → pong, pemisahan
   pesan `fromMe` dari HP vs dari bot, log pesan mentah kontak baru, `/health`, Dockerfile.
 - Fase 2: dashboard **React + Vite + TypeScript + Tailwind + shadcn/ui** di `web/`, mengikuti kanvas
@@ -25,6 +25,12 @@ Spesifikasi lengkap dan urutan fase ada di [CLAUDE.md](CLAUDE.md).
   (Kirim / Edit lalu kirim / Tolak) dan antrian "Draf menunggu". Status kedaluwarsa dan didahului,
   handover otomatis jika semua provider AI gagal. **Notifikasi Telegram** (draf baru, pengingat,
   handover, AI gagal/pulih, WA terputus, saran naik level) dan lonceng notifikasi di dashboard.
+- Fase 6: **mode Otomatis** dengan **aturan pengecualian** (tidak berdasar knowledge, agen minta
+  manusia, ambang keyakinan, kata kunci terlarang, tema sensitif, sentimen negatif, opsi hot lead).
+  Draf yang kena aturan masuk antrian beserta alasannya. Penilaian jempol atas/bawah untuk balasan
+  otomatis (koreksi jadi contoh), statistik "dinilai buruk". **Handover** lewat kata kunci, menu,
+  atau laporan agen, dan kembali ke agen otomatis setelah N menit tanpa aktivitas CS. **Menu CS
+  angka** (opsional) yang bisa diedit dari dashboard.
 
 ## Jalankan lokal
 
@@ -85,6 +91,27 @@ npm test
    Isi juga `ADMIN_PASSWORD` dan `SESSION_SECRET` (string acak panjang).
 4. **Domains**: arahkan domain ke port `3000` (HTTPS otomatis). Cek `https://domain-anda/health`.
 5. Deploy, buka domain, masuk dengan `ADMIN_PASSWORD`, lalu hubungkan WhatsApp dari halaman **Pengaturan**.
+
+## Checklist uji Fase 6
+
+- [ ] **Pengaturan → Aturan pengecualian / Handover / Menu CS angka**: ketiga kartu tampil dengan
+      nilai default (kata kunci terlarang, tema sensitif, ambang 0,75, kata kunci handover, 30 menit).
+- [ ] **Pengaturan → Mode agen**: pilih **Otomatis**. Jika syarat naik level belum tercapai, muncul
+      dialog peringatan yang harus dikonfirmasi.
+- [ ] Dari nomor lain, tanyakan hal yang ada di knowledge (mis. ongkir). Agen membalas sendiri
+      setelah jeda 1–3 detik + "mengetik". Bubble berlabel "Agen · otomatis" dengan tombol jempol.
+- [ ] Klik jempol atas, lalu jempol bawah dan isi koreksi. Koreksi muncul di **Knowledge → Contoh**.
+- [ ] Kirim pesan berisi "refund" atau pertanyaan di luar knowledge. **Tidak ada balasan ke
+      pelanggan**; kartu draf muncul dengan "Alasan masuk antrian: …" dan Telegram menerima draf
+      beserta alasannya.
+- [ ] Kirim "bisa ke admin?". Chat pindah ke **Ditangani manusia**, bot tidak membalas apa pun, panel
+      kontak menampilkan alasannya, dashboard dan Telegram diberi tahu.
+- [ ] Biarkan chat itu tanpa balasan CS selama 30 menit (atau kecilkan angkanya di Pengaturan):
+      chat kembali ke agen sendiri. Tombol "Kembalikan ke agen" juga bisa dipakai kapan saja.
+- [ ] Aktifkan **Menu CS angka**, isi jawaban pilihan 1, Simpan. Kirim "menu" → daftar bernomor,
+      "1" → jawaban tetap, "2" → handover. Angka tanpa menu sebelumnya diproses agen seperti biasa.
+- [ ] **Agen**: blok "Kualitas balasan otomatis" dan kotak "Balasan otomatis dinilai buruk" terisi.
+      Jika terlalu banyak dinilai buruk (default > 10%), muncul saran turun ke Persetujuan.
 
 ## Checklist uji Fase 5
 
@@ -182,9 +209,24 @@ npm test
   draf lama jadi "Kedaluwarsa" dan draf baru dibuat. Tanpa balasan CS dalam 48 jam → kedaluwarsa.
 - Di mode Belajar, jika semua provider AI gagal saat membuat draf bayangan, draf ditandai "Gagal"
   dan dicatat di log saja. Tidak ada handover karena semua chat memang sudah dijawab manusia.
-- Mode Persetujuan bisa dipilih admin kapan saja (butuh minimal satu provider AI). Mode Otomatis
-  dibangun di Fase 6. Saran naik level tampil di halaman Agen dan dikirim ke Telegram sekali per
-  kejadian, tetapi tidak pernah mengubah mode secara otomatis.
+- Mode Persetujuan dan Otomatis bisa dipilih admin kapan saja (butuh minimal satu provider AI).
+  Memilih Otomatis sebelum syarat naik level tercapai memunculkan peringatan (keputusan Fase 6).
+  Saran naik level tampil di halaman Agen dan dikirim ke Telegram sekali per kejadian, tetapi tidak
+  pernah mengubah mode secara otomatis.
+- Mode Otomatis: setiap draf dicek aturan pengecualian (`src/core/agent/guardrails.js`) sebelum
+  dikirim. Draf yang kena aturan, atau saat WA tidak tersambung, atau gagal kirim, masuk antrian
+  persetujuan dengan alasannya, tidak pernah hilang dan tidak pernah dikirim diam-diam.
+  Kata kunci dicocokkan per kata utuh. Tema sensitif dicocokkan satu arah: topik "komplain
+  pengiriman" kena tema "komplain", tetapi topik umum "harga" tidak kena "negosiasi harga".
+- Handover (keputusan Fase 6): bot **tidak** mengirim pesan konfirmasi ke pelanggan. Kata kunci
+  default: admin, cs, operator, manusia, orang asli, hubungi cs, bicara dengan cs, customer service.
+  Jika agen melapor pelanggan minta manusia (Persetujuan/Otomatis), chat juga dialihkan. Draf yang
+  belum diputuskan ditutup saat handover. "Ambil alih" oleh admin tidak dikirim ke Telegram.
+- Kembali ke agen otomatis dihitung dari waktu handover atau balasan CS terakhir (dari HP maupun
+  dashboard), dicek tiap menit. Isi 0 menit untuk mematikannya.
+- Menu CS angka: angka hanya dianggap pilihan jika menu ditampilkan ke kontak itu dalam N menit
+  terakhir (default 30), supaya balasan seperti "2" (jumlah pesanan) tidak dibajak menu. Menu bukan
+  AI, jadi tetap jalan di mode Belajar.
 - Draf persetujuan **tidak punya batas waktu**: tidak dikirim otomatis dan tidak ada pesan penahan.
   Pesan baru dari pelanggan membuat draf lama "Kedaluwarsa"; balasan dari HP membuatnya "Didahului".
 - Saat admin klik Kirim, draf dikunci (status "mengirim") supaya tidak terkirim dua kali. Jika WA

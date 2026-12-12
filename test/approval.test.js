@@ -372,7 +372,7 @@ test('Statistik persetujuan & saran naik level (sekali per kejadian, tidak naik 
   assert.equal(st.edited, 1)
   const r = readinessStats()
   assert.equal(r.persetujuan.ready, true)
-  assert.deepEqual(r.suggestion, { to: 'otomatis', available: false })
+  assert.deepEqual(r.suggestion, { to: 'otomatis', available: true })
 
   setReadinessSource(readinessStats)
   assert.equal(await checkLevelSuggestion(), 'persetujuan->otomatis')
@@ -383,13 +383,14 @@ test('Statistik persetujuan & saran naik level (sekali per kejadian, tidak naik 
   assert.ok(list.unread >= 1)
 })
 
-test('setAgentMode: persetujuan butuh provider AI; otomatis belum tersedia; turun ke belajar selalu boleh', () => {
+test('setAgentMode: persetujuan/otomatis butuh provider AI; turun ke belajar selalu boleh', () => {
   assert.equal(setAgentMode('belajar').changed, true)
   providers = []
   assert.throws(() => setAgentMode('persetujuan'), (e) => e.status === 409 && /provider AI/.test(e.message))
   providers = [{ id: 'x', type: 'claude', label: 'Tiruan', model: 'm', enabled: true }]
   assert.equal(setAgentMode('persetujuan').changed, true)
-  assert.throws(() => setAgentMode('otomatis'), /belum tersedia/)
+  assert.equal(setAgentMode('otomatis').changed, true)
   providers = []
+  assert.throws(() => setAgentMode('persetujuan'), /provider AI/)
   assert.equal(setAgentMode('belajar').changed, true)
 })

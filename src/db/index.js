@@ -239,6 +239,20 @@ const MIGRATIONS = [
     created_at INTEGER NOT NULL
   );
   CREATE INDEX idx_notifications_created ON notifications(id DESC);
+  `,
+  // 6: mode Otomatis, handover, menu (fase 6)
+  //   status draf tambahan: otomatis (terkirim sendiri oleh agen) | handover (pelanggan minta manusia)
+  `
+  ALTER TABLE drafts ADD COLUMN rating TEXT;               -- up | down (balasan otomatis dinilai admin)
+  ALTER TABLE drafts ADD COLUMN correction TEXT;           -- jawaban koreksi saat 👎
+  ALTER TABLE drafts ADD COLUMN rated_at INTEGER;
+  CREATE INDEX idx_drafts_rated ON drafts(rated_at DESC);
+
+  ALTER TABLE contacts ADD COLUMN status_at INTEGER;       -- kapan status agent/human terakhir berubah
+  ALTER TABLE contacts ADD COLUMN status_reason TEXT;      -- alasan handover
+  ALTER TABLE contacts ADD COLUMN menu_at INTEGER;         -- menu angka terakhir ditampilkan
+  -- Kontak yang sudah human sebelum fase 6: hitung timeout kembali-ke-agen mulai sekarang.
+  UPDATE contacts SET status_at = CAST(strftime('%s','now') AS INTEGER) WHERE status = 'human';
   `
 ]
 

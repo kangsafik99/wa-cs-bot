@@ -3,11 +3,14 @@
 //   dinilai terhadap balasan CS manusia.
 // - Persetujuan: draf masuk antrian dan hanya terkirim jika admin mengklik Kirim
 //   (approval.js). Tidak ada batas waktu dan tidak ada pengiriman otomatis.
-// - Otomatis: dibangun di fase 6.
+// - Otomatis: agen mengirim sendiri, KECUALI draf kena aturan pengecualian
+//   (guardrails.js). Draf yang kena aturan tidak dikirim, tetapi masuk antrian
+//   persetujuan disertai alasannya.
 // Jika semua provider AI gagal di mode selain Belajar: tidak ada yang dikirim,
 // kontak di-handover ke manusia, lalu notifikasi dashboard + Telegram.
+// Jika agen melapor pelanggan minta manusia (Persetujuan/Otomatis): handover.
 import { getDb } from '../../db/index.js'
-import { getContact, setContactStatus } from '../../db/repo.js'
+import { getContact } from '../../db/repo.js'
 import { bus } from '../../events.js'
 import { logger } from '../../logger.js'
 import { hasActiveProvider } from '../ai/index.js'
@@ -16,7 +19,9 @@ import { searchExamples, learnFromLiveReply } from '../learning/examples.js'
 import { getStyleText } from '../learning/style.js'
 import { getAgentMode, getLearningSettings, ensureModeLogStarted } from '../learning/settings.js'
 import { sweepShadowDrafts } from './scoring.js'
-import { notifyDraftPending, notifyHandover } from '../../notify/index.js'
+import { notifyDraftPending } from '../../notify/index.js'
+import { handoverContact, setAgentCanceller } from '../handover.js'
+import { checkGuardrails, getGuardrails, customerAskedForHuman } from './guardrails.js'
 
 const log = logger.child({ mod: 'agent' })
 const now = () => Math.floor(Date.now() / 1000)
@@ -37,13 +42,14 @@ export function decideAction({ mode, contactStatus, shadowEnabled = true, sample
     return { action: 'shadow', reason: 'mode belajar' }
   }
   if (mode === 'persetujuan') return { action: 'queue', reason: 'mode persetujuan' }
-  // Mode lain belum dibangun: jangan lakukan apa pun (aman, tidak mengirim).
-  return { action: 'none', reason: `mode ${mode} belum tersedia` }
+  // 'send' = coba kirim sendiri; tetap wajib lolos aturan pengecualian dulu.
+  if (mode === 'otomatis') return { action: 'send', reason: 'mode otomatis' }
+  return { action: 'none', reason: `mode ${mode} tidak dikenal` }
 }
 
 /**
- * Apakah agen boleh mengirim sendiri tanpa klik admin? Hanya mode otomatis
- * (fase 6). Belajar dan Persetujuan tidak pernah.
+ * Apakah agen boleh mengirim sendiri tanpa klik admin? Hanya mode otomatis.
+ * Belajar dan Persetujuan tidak pernah.
  */
 export const mayAutoSend = (mode, action) => mode === 'otomatis' && action === 'send'
 
@@ -56,6 +62,20 @@ const running = new Map() // contactId → promise
 export function setDebounce(ms) {
   debounceMs = ms
 }
+
+// Pengirim pesan disuntikkan dari index.js (WhatsApp) supaya bisa dites tanpa WA.
+let transport = { isReady: () => false, send: async () => { throw new Error('WhatsApp belum terhubung') } }
+/** @param {{isReady: () => boolean, send: (contact, text, draftId) => Promise<{messageRowId?: number}>}} t */
+export function setAgentTransport(t) {
+  transport = t
+}
+
+/** Batalkan draf yang sedang dijadwalkan untuk kontak (mis. setelah handover). */
+export function cancelPending(contactId) {
+  clearTimeout(timers.get(contactId))
+  timers.delete(contactId)
+}
+setAgentCanceller(cancelPending)
 
 /**
  * Pesan pelanggan masuk (realtime). Draf lama yang belum dibalas manusia
@@ -126,11 +146,12 @@ async function processContact(contactId) {
   const mode = getAgentMode()
   const s = getLearningSettings()
   const decision = decideAction({ mode, contactStatus: contact.status, shadowEnabled: s.shadowEnabled, sampleRate: s.sampleRate })
-  if (decision.action !== 'shadow' && decision.action !== 'queue') {
+  if (!['shadow', 'queue', 'send'].includes(decision.action)) {
     log.debug({ contactId, ...decision }, 'agen tidak membuat draf')
     return null
   }
-  const kind = decision.action === 'queue' ? 'approval' : 'shadow'
+  // Draf mode Otomatis juga berjenis 'approval': yang kena aturan masuk antrian yang sama.
+  const kind = decision.action === 'shadow' ? 'shadow' : 'approval'
   if (!hasActiveProvider()) {
     log.debug({ contactId, kind }, 'provider AI belum diatur, draf dilewati')
     return null
@@ -153,6 +174,7 @@ async function processContact(contactId) {
   if (kind === 'approval') bus.emit('draft:update', { contactId, draftId })
 
   let ok = false
+  let draft = null
   try {
     const examples = await searchExamples(question, { limit: EXAMPLE_LIMIT })
     const res = await createDraft({
@@ -179,6 +201,7 @@ async function processContact(contactId) {
       draftId
     )
     ok = cur?.status === 'membuat'
+    draft = res.draft
     log.info(
       { contactId, draftId, kind, provider: res.provider.label, model: res.model, confidence: res.draft.confidence },
       kind === 'approval' ? 'draf persetujuan dibuat (menunggu admin)' : 'draf bayangan dibuat (tidak dikirim)'
@@ -192,15 +215,70 @@ async function processContact(contactId) {
   bus.emit('learning:update', { drafts: true })
   if (kind === 'approval') {
     bus.emit('draft:update', { contactId, draftId })
-    if (ok) {
-      const d = db.prepare('SELECT * FROM drafts WHERE id = ?').get(draftId)
-      notifyDraftPending(d).catch((err) => log.error({ err }, 'notifikasi draf gagal'))
-    }
+    if (ok) await afterApprovalDraft({ contactId, draftId, draft, question, autoSend: decision.action === 'send' })
   } else {
     // Manusia mungkin sudah membalas selama draf dibuat.
     sweepSoon()
   }
   return draftId
+}
+
+const setDraft = (draftId, fields) => {
+  const keys = Object.keys(fields)
+  getDb()
+    .prepare(`UPDATE drafts SET ${keys.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`)
+    .run(...keys.map((k) => fields[k]), now(), draftId)
+}
+
+/**
+ * Draf persetujuan/otomatis selesai dibuat (status 'menunggu'):
+ *  - pelanggan minta manusia → handover (draf tidak dipakai)
+ *  - mode Persetujuan → antrian + notifikasi
+ *  - mode Otomatis → cek aturan pengecualian → kirim, atau antrian + alasan + notifikasi
+ */
+async function afterApprovalDraft({ contactId, draftId, draft, question, autoSend }) {
+  const db = getDb()
+  const queue = (guardReason = null) => {
+    if (guardReason) setDraft(draftId, { guard_reason: guardReason.slice(0, 500) })
+    bus.emit('draft:update', { contactId, draftId })
+    const d = db.prepare('SELECT * FROM drafts WHERE id = ?').get(draftId)
+    if (d?.status === 'menunggu') notifyDraftPending(d).catch((err) => log.error({ err }, 'notifikasi draf gagal'))
+  }
+
+  if (customerAskedForHuman(draft)) {
+    const r = db.prepare(`UPDATE drafts SET status = 'handover', updated_at = ? WHERE id = ? AND status = 'menunggu'`).run(now(), draftId)
+    if (r.changes) {
+      handoverContact(contactId, { reason: `Agen: ${draft.reason || 'pelanggan minta manusia'}`, message: question, by: 'agen' })
+      bus.emit('draft:update', { contactId, draftId })
+      return
+    }
+  }
+  if (!autoSend) return queue()
+
+  const contact = getContact(contactId)
+  const guard = checkGuardrails({ draft, message: question, settings: getGuardrails(), isHotLead: Boolean(contact?.hot_lead) })
+  if (!guard.ok) {
+    log.info({ contactId, draftId, reasons: guard.reasons }, 'mode otomatis: draf kena aturan pengecualian, masuk antrian')
+    return queue(guard.reasons.join('; '))
+  }
+  if (!transport.isReady()) return queue('WhatsApp tidak tersambung saat akan mengirim otomatis')
+
+  // Kunci: hanya jika masih menunggu (belum kedaluwarsa/didahului/diproses admin).
+  const lock = db.prepare(`UPDATE drafts SET status = 'mengirim', updated_at = ? WHERE id = ? AND status = 'menunggu'`).run(now(), draftId)
+  if (!lock.changes) return
+  bus.emit('draft:update', { contactId, draftId })
+  const text = String(draft.reply).trim()
+  try {
+    const sent = await transport.send(contact, text, draftId)
+    setDraft(draftId, { status: 'otomatis', final_reply: text, decided_by: 'agen', decided_at: now(), sent_msg_id: sent?.messageRowId ?? null, error: null })
+    log.info({ contactId, draftId }, 'mode otomatis: balasan terkirim')
+    bus.emit('draft:update', { contactId, draftId })
+    bus.emit('learning:update', { drafts: true })
+  } catch (err) {
+    setDraft(draftId, { status: 'menunggu', error: `Gagal kirim otomatis: ${String(err.message).slice(0, 300)}` })
+    log.warn({ contactId, draftId, err: err.message }, 'mode otomatis: gagal kirim, draf masuk antrian')
+    queue('Gagal kirim otomatis')
+  }
 }
 
 /**
@@ -209,11 +287,9 @@ async function processContact(contactId) {
  */
 function handoverAiFailed(contactId, question, err) {
   try {
-    const contact = setContactStatus(contactId, 'human')
-    bus.emit('contact:update', { contact })
     log.error({ contactId, aiKind: err.kind, err: err.message }, 'semua provider AI gagal: kontak di-handover ke manusia')
     const reason = err.kind === 'none_configured' ? 'Provider AI belum diatur atau semuanya nonaktif' : `Semua provider AI gagal (${String(err.message).slice(0, 200)})`
-    notifyHandover(contactId, { type: 'ai_all_failed', reason, message: question }).catch(() => {})
+    handoverContact(contactId, { type: 'ai_all_failed', reason, message: question, by: 'sistem' })
   } catch (e) {
     log.error({ err: e, contactId }, 'handover setelah AI gagal juga gagal')
   }

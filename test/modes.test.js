@@ -63,7 +63,7 @@ test('decideAction: mode belajar tidak pernah menghasilkan kirim, untuk input ap
   assert.equal(decideAction({ mode: 'belajar', contactStatus: 'agent', sampleRate: 0.3, random: () => 0.29 }).action, 'shadow')
   assert.equal(decideAction({ mode: 'belajar', contactStatus: 'agent', sampleRate: 0.3, random: () => 0.3 }).action, 'none')
   // mode yang belum dibangun: aman, tidak melakukan apa pun
-  assert.equal(decideAction({ mode: 'otomatis', contactStatus: 'agent' }).action, 'none')
+  assert.equal(decideAction({ mode: 'otomatis', contactStatus: 'agent' }).action, 'send')
   assert.equal(mayAutoSend('belajar', 'send'), false)
 })
 

@@ -6,7 +6,7 @@ import { generate } from '../ai/index.js'
 import { embed, embeddingInfo, cosine } from '../ai/embeddings.js'
 import { exampleStats } from '../learning/examples.js'
 import { getReadinessThresholds, getAgentMode, getModeLog, getLearningSettings, AVAILABLE_MODES } from '../learning/settings.js'
-import { approvalStats, pendingApprovalCount } from './approval.js'
+import { approvalStats, pendingApprovalCount, thumbsStats } from './approval.js'
 
 const log = logger.child({ mod: 'scoring' })
 const now = () => Math.floor(Date.now() / 1000)
@@ -197,6 +197,7 @@ export function readinessStats() {
   let suggestion = null
   if (mode === 'belajar' && examplesOk && shadowOk) suggestion = { to: 'persetujuan', available: AVAILABLE_MODES.includes('persetujuan') }
   if (mode === 'persetujuan' && approvalOk) suggestion = { to: 'otomatis', available: AVAILABLE_MODES.includes('otomatis') }
+  const thumbs = thumbsStats(t.thumbsWindow)
   return {
     mode,
     thresholds: t,
@@ -204,8 +205,9 @@ export function readinessStats() {
     examples,
     shadow: { ...shadow, statusCounts: counts },
     approval: { ...approval, pending: pendingApprovalCount(), statusCounts: approvalCounts },
-    // Diisi di fase 6 (Otomatis).
-    thumbs: { downRate: null },
+    thumbs,
+    // Mode Otomatis: tingkat 👎 di atas batas → saran turun ke Persetujuan (bukan otomatis).
+    otomatis: { tooManyDown: thumbs.count >= Math.min(10, t.thumbsWindow) && thumbs.downRate !== null && thumbs.downRate > t.maxDownRate },
     belajar: {
       examplesOk,
       shadowOk,
@@ -221,7 +223,7 @@ export function listDrafts({ kind = 'shadow', limit = 20, contactId = null } = {
   return getDb()
     .prepare(
       `SELECT d.id, d.contact_id, d.kind, d.mode, d.status, d.question, d.reply, d.data, d.provider, d.model, d.error,
-              d.human_reply, d.final_reply, d.reject_reason, d.decided_at, d.score_content, d.score_style, d.score_cosine, d.score, d.score_notes, d.created_at, d.scored_at,
+              d.human_reply, d.final_reply, d.reject_reason, d.decided_at, d.guard_reason, d.rating, d.correction, d.score_content, d.score_style, d.score_cosine, d.score, d.score_notes, d.created_at, d.scored_at,
               c.name AS contact_name, c.phone AS contact_phone
        FROM drafts d JOIN contacts c ON c.id = d.contact_id
        WHERE d.kind = ? AND (? IS NULL OR d.contact_id = ?)

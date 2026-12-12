@@ -19,16 +19,16 @@ export function OverviewPage() {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         <StatTile label="Pesan masuk hari ini" value={v(s?.messagesToday)} />
         <StatTile label="Perlu dibalas" value={v(s?.needsReply)} />
-        <StatTile label="Draf menunggu" value="—" hint="Fase 5" />
+        <StatTile label="Draf menunggu" value={v(s?.pendingDrafts)} />
         <StatTile label="Balasan keluar hari ini" value={v(s?.outToday)} />
         <StatTile label="Chat mode manusia" value={v(s?.humanChats)} />
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
         <StatTile label="Total kontak" value={v(s?.contacts)} />
         <StatTile label="Lead" value="—" hint="Fase 7" />
-        <StatTile label="Balasan otomatis" value="—" hint="Fase 6" />
+        <StatTile label="Balasan otomatis hari ini" value={v(s?.autoToday)} />
       </div>
-      <PhaseNotice phase="fase 6–8">Grafik tren, saran naik level, dan ringkasan lead akan tampil di sini.</PhaseNotice>
+      <PhaseNotice phase="fase 7–8">Grafik tren dan ringkasan lead akan tampil di sini.</PhaseNotice>
     </Page>
   )
 }

@@ -12,7 +12,9 @@ import { apiRouter } from './routes/api.js'
 import { attachSocket } from './socket.js'
 import { wa } from './wa/client.js'
 import { attachRouter } from './core/router.js'
-import { startAgent, stopAgent } from './core/agent/modes.js'
+import { startAgent, stopAgent, setAgentTransport } from './core/agent/modes.js'
+import { startHandover, stopHandover } from './core/handover.js'
+import { sendText } from './wa/send.js'
 import { readinessStats } from './core/agent/scoring.js'
 import { startNotifier, stopNotifier, setReadinessSource } from './notify/index.js'
 
@@ -55,7 +57,13 @@ async function main() {
   server.listen(config.port, () => logger.info({ port: config.port }, 'HTTP server jalan'))
 
   attachRouter(wa)
+  // Mode Otomatis mengirim lewat WA yang sama (jeda acak + "mengetik").
+  setAgentTransport({
+    isReady: () => wa.status === 'open',
+    send: (contact, text, draftId) => sendText(wa.sock, contact, text, { sender: 'bot', draftId })
+  })
   startAgent()
+  startHandover()
   setReadinessSource(readinessStats)
   startNotifier({ wa })
   await wa.start()
@@ -67,6 +75,7 @@ async function main() {
     shuttingDown = true
     logger.info({ signal }, 'mematikan aplikasi...')
     stopAgent()
+    stopHandover()
     stopNotifier()
     const force = setTimeout(() => process.exit(1), 10_000)
     force.unref()

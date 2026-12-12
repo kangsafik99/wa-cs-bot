@@ -28,7 +28,12 @@ export function getSentKind(id) {
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-const randomDelay = (min = 1000, max = 3000) => min + Math.floor(Math.random() * (max - min))
+// Jeda acak 1–3 detik sebelum mengirim (dengan status "mengetik"). Bisa diperkecil untuk tes.
+let delayRange = [1000, 3000]
+export function setTypingDelay(min, max) {
+  delayRange = [min, max]
+}
+const randomDelay = () => delayRange[0] + Math.floor(Math.random() * Math.max(0, delayRange[1] - delayRange[0]))
 
 /**
  * Kirim teks ke kontak dan simpan ke DB.

@@ -163,7 +163,7 @@ test('panduan gaya: butuh contoh minimal, dibuat AI, versi manual & pulihkan', a
   assert.throws(() => saveManualStyle('   '), /kosong/)
 })
 
-test('mode agen: default belajar, log awal, mode yang belum dibangun ditolak', () => {
+test('mode agen: default belajar, log awal, mode tanpa provider ditolak', () => {
   assert.equal(getAgentMode(), 'belajar')
   ensureModeLogStarted()
   ensureModeLogStarted()
@@ -171,7 +171,7 @@ test('mode agen: default belajar, log awal, mode yang belum dibangun ditolak', (
   assert.equal(log.length, 1)
   assert.equal(log[0].to_mode, 'belajar')
   assert.equal(log[0].actor, 'sistem')
-  assert.throws(() => setAgentMode('otomatis'), /belum tersedia/)
+  assert.throws(() => setAgentMode('otomatis'), /provider AI/)
   assert.throws(() => setAgentMode('ngawur'), /tidak dikenal/)
   assert.equal(setAgentMode('belajar').changed, false)
 })

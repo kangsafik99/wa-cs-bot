@@ -1,17 +1,23 @@
-// Alur pesan masuk (lihat CLAUDE.md).
-// Fase 4: simpan pesan + realtime ke dashboard, catat pesan pertama kontak baru,
-// lalu agen (mode Belajar: draf bayangan, tidak pernah dikirim). Balasan manusia
-// (HP/dashboard) dijadikan contoh lewat event bus di core/agent/modes.js.
-// Fase berikutnya menambahkan filter, ratelimit, handover, menu, dst.
+// Alur pesan masuk (lihat CLAUDE.md):
+//   simpan pesan → (kontak baru: catat pesan mentah)
+//   → kontak berstatus human? berhenti (dashboard sudah menerima pesannya)
+//   → kata kunci handover? handover (tanpa balasan ke pelanggan)
+//   → menu aktif & cocok? balasan menu (deterministik, semua mode)
+//   → agen sesuai mode (core/agent/modes.js)
+// Balasan manusia (HP/dashboard) dijadikan contoh lewat event bus di modes.js.
+// Fase berikutnya menambahkan filter, ratelimit, hot lead, jam operasional, atribusi iklan.
 import { BufferJSON } from 'baileys'
 import { config } from '../config.js'
 import { logger } from '../logger.js'
 import { bus } from '../events.js'
+import { getDb } from '../db/index.js'
 import { upsertContact, insertMessage, getContact } from '../db/repo.js'
 import { sendText } from '../wa/send.js'
 import { logRawFirstMessage } from '../wa/firstSeen.js'
 import { SENDER_BY_DIRECTION, messageTimestamp } from '../wa/message.js'
 import { onCustomerMessage } from './agent/modes.js'
+import { detectHandoverKeyword, handoverContact } from './handover.js'
+import { getMenuSettings, matchMenu, renderMenu } from './menu.js'
 
 const log = logger.child({ mod: 'router' })
 
@@ -79,6 +85,45 @@ export async function handleMessage(wa, { msg, type, direction, identity, conten
     return
   }
 
-  // Agen: keputusan sesuai mode (fase 4: draf bayangan di mode Belajar).
+  const current = getContact(contact.id)
+  if (current?.status === 'human') {
+    log.debug({ contactId: contact.id }, 'kontak ditangani manusia: agen diam')
+    return
+  }
+
+  const kw = detectHandoverKeyword(content.text)
+  if (kw) {
+    handoverContact(contact.id, { reason: `Pelanggan mengetik "${kw}"`, message: content.text, by: 'pelanggan' })
+    return
+  }
+
+  if (await handleMenu(wa, current, content.text)) return
+
+  // Agen: keputusan sesuai mode.
   onCustomerMessage(contact.id)
+}
+
+/**
+ * Menu CS angka. @returns {Promise<boolean>} true jika pesan sudah ditangani menu.
+ */
+export async function handleMenu(wa, contact, text) {
+  const settings = getMenuSettings()
+  const m = matchMenu({ text, settings, menuAt: contact.menu_at })
+  if (!m) return false
+  const setMenuAt = (v) => getDb().prepare('UPDATE contacts SET menu_at = ? WHERE id = ?').run(v, contact.id)
+  if (m.type === 'item' && m.item.action === 'handover') {
+    setMenuAt(null)
+    handoverContact(contact.id, { reason: `Pelanggan memilih menu "${m.item.label}"`, message: text, by: 'pelanggan' })
+    return true
+  }
+  const reply =
+    m.type === 'item' ? m.item.reply : m.type === 'invalid' ? `Pilihan tidak tersedia.\n\n${renderMenu(settings)}` : renderMenu(settings)
+  if (m.type !== 'item') setMenuAt(Math.floor(Date.now() / 1000))
+  try {
+    await sendText(wa.sock, contact, reply, { sender: 'bot' })
+    log.info({ contactId: contact.id, menu: m.type, item: m.index }, 'balasan menu terkirim')
+  } catch (err) {
+    log.error({ err: err?.message, contactId: contact.id }, 'gagal mengirim balasan menu')
+  }
+  return true
 }

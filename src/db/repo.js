@@ -130,9 +130,11 @@ export function getQueueCounts() {
   return out
 }
 
-export function setContactStatus(contactId, status) {
+export function setContactStatus(contactId, status, reason = null) {
   if (!['agent', 'human'].includes(status)) throw Object.assign(new Error('Status tidak valid'), { status: 400 })
-  getDb().prepare('UPDATE contacts SET status = ? WHERE id = ?').run(status, contactId)
+  getDb()
+    .prepare('UPDATE contacts SET status = ?, status_at = ?, status_reason = ? WHERE id = ?')
+    .run(status, Math.floor(Date.now() / 1000), status === 'human' ? reason : null, contactId)
   return getContact(contactId)
 }
 
@@ -210,7 +212,7 @@ export function findOutgoingSender(waId) {
 }
 
 // Pesan + status draf asalnya (untuk label "Agen · disetujui/diedit Admin").
-const MESSAGE_SELECT = `SELECT m.*, d.status AS draft_status FROM messages m LEFT JOIN drafts d ON d.id = m.draft_id`
+const MESSAGE_SELECT = `SELECT m.*, d.status AS draft_status, d.rating AS draft_rating, d.correction AS draft_correction FROM messages m LEFT JOIN drafts d ON d.id = m.draft_id`
 
 export function getMessage(id) {
   return getDb().prepare(`${MESSAGE_SELECT} WHERE m.id = ?`).get(id)
@@ -236,6 +238,8 @@ export function getStats() {
     humanChats: db.prepare(`SELECT COUNT(*) c FROM contacts WHERE status = 'human'`).get().c,
     needsReply: db.prepare(`SELECT COUNT(*) c FROM contacts WHERE last_direction = 'in'`).get().c,
     outToday: db.prepare(`SELECT COUNT(*) c FROM messages WHERE ts >= ? AND direction = 'out'`).get(since).c,
+    autoToday: db.prepare(`SELECT COUNT(*) c FROM drafts WHERE status = 'otomatis' AND decided_at >= ?`).get(since).c,
+    pendingDrafts: db.prepare(`SELECT COUNT(*) c FROM drafts WHERE kind = 'approval' AND status = 'menunggu'`).get().c,
     contacts: db.prepare('SELECT COUNT(*) c FROM contacts').get().c
   }
 }

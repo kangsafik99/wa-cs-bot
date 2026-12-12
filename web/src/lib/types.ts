@@ -22,6 +22,8 @@ export interface Contact {
   unread: number
   exclude_learning: number
   pending_draft?: number
+  status_at?: number | null
+  status_reason?: string | null
 }
 
 export type Sender = 'customer' | 'bot' | 'human_dashboard' | 'human_phone'
@@ -38,6 +40,8 @@ export interface Message {
   status: 'pending' | 'sent' | 'failed' | null
   draft_id?: number | null
   draft_status?: DraftStatus | null
+  draft_rating?: 'up' | 'down' | null
+  draft_correction?: string | null
 }
 
 export interface ChatDetail {
@@ -69,6 +73,8 @@ export interface ApprovalDraft {
   guard_reason: string | null
   telegram_at: number | null
   reminders: number
+  rating?: 'up' | 'down' | null
+  correction?: string | null
   created_at: number
 }
 
@@ -273,6 +279,8 @@ export interface BusinessIdentity {
 export interface Stats {
   messagesToday: number
   outToday: number
+  autoToday: number
+  pendingDrafts: number
   humanChats: number
   needsReply: number
   contacts: number
@@ -362,11 +370,14 @@ export interface ReadinessThresholds {
   shadowWindow: number
   minApprovalRate: number
   approvalWindow: number
+  thumbsWindow: number
+  maxDownRate: number
 }
 
 export type DraftStatus =
   | 'membuat' | 'menunggu' | 'dinilai' | 'kedaluwarsa' | 'gagal'
   | 'mengirim' | 'disetujui' | 'diedit' | 'ditolak' | 'didahului'
+  | 'otomatis' | 'handover'
 
 export interface ShadowDraft {
   id: number
@@ -394,6 +405,9 @@ export interface ShadowDraft {
   final_reply?: string | null
   reject_reason?: string | null
   decided_at?: number | null
+  guard_reason?: string | null
+  rating?: 'up' | 'down' | null
+  correction?: string | null
 }
 
 export interface ModeLogEntry {
@@ -420,7 +434,8 @@ export interface Readiness {
     pending: number
     statusCounts: Partial<Record<DraftStatus, number>>
   }
-  thumbs: { downRate: number | null }
+  thumbs: { count: number; window: number; up: number; down: number; downRate: number | null; sent: number; unrated: number; today: number }
+  otomatis: { tooManyDown: boolean }
   belajar: { examplesOk: boolean; shadowOk: boolean; ready: boolean }
   persetujuan: { approvalOk: boolean; ready: boolean }
   suggestion: { to: AgentMode; available: boolean } | null
@@ -432,4 +447,35 @@ export interface LearningConfig {
   readiness: ReadinessThresholds
   modes: AgentMode[]
   availableModes: AgentMode[]
+}
+
+// ---------- fase 6: aturan pengecualian, handover, menu ----------
+export interface Guardrails {
+  requireGrounded: boolean
+  needsHuman: boolean
+  minConfidence: number
+  keywords: string[]
+  topics: string[]
+  negativeSentiment: boolean
+  hotLeadApproval: boolean
+}
+
+export interface HandoverSettings {
+  keywords: string[]
+  autoReturnMin: number
+}
+
+export interface MenuItem {
+  label: string
+  action: 'reply' | 'handover'
+  reply: string
+}
+
+export interface MenuSettings {
+  enabled: boolean
+  keyword: string
+  header: string
+  items: MenuItem[]
+  footer: string
+  windowMin: number
 }

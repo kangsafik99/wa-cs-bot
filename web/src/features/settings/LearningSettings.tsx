@@ -13,9 +13,16 @@ import { Switch } from '@/components/ui/switch'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Card } from '@/components/layout/Placeholder'
-import { useOverview } from '@/lib/queries'
+import { useOverview, useReadiness } from '@/lib/queries'
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 
-const MODE_PHASE: Record<AgentMode, string> = { belajar: '', persetujuan: '', otomatis: 'fase 6' }
+const MODE_HINT: Record<AgentMode, string> = {
+  belajar: 'Mode Belajar: semua chat dijawab manusia, agen tidak mengirim apa pun ke pelanggan.',
+  persetujuan: 'Mode Persetujuan: setiap draf agen menunggu Kirim, Edit, atau Tolak dari admin.',
+  otomatis: 'Mode Otomatis: agen membalas sendiri. Draf yang kena aturan pengecualian masuk antrian persetujuan.',
+}
 
 function NumField({ id, label, hint, value, onChange, step = 1, min, max, suffix }: {
   id: string
@@ -48,6 +55,8 @@ export function LearningSettingsCard() {
   const [learning, setLearning] = useState<LearningSettings | null>(null)
   const [readiness, setReadiness] = useState<ReadinessThresholds | null>(null)
   const [busy, setBusy] = useState(false)
+  const [confirmAuto, setConfirmAuto] = useState(false)
+  const readinessQ = useReadiness()
 
   useEffect(() => {
     if (data) {
@@ -72,12 +81,18 @@ export function LearningSettingsCard() {
     }
   }
 
-  const changeMode = async (m: string) => {
+  const changeMode = async (m: string, confirmed = false) => {
+    // Otomatis belum memenuhi syarat naik level: minta konfirmasi dulu (keputusan Fase 6).
+    if (m === 'otomatis' && !confirmed && !readinessQ.data?.persetujuan.ready) {
+      setConfirmAuto(true)
+      return
+    }
     try {
       await api('/learning/mode', { method: 'PUT', body: { mode: m } })
       qc.invalidateQueries({ queryKey: qk.overview })
       qc.invalidateQueries({ queryKey: ['learning'] })
       toast.success(`Mode agen: ${MODE_LABEL[m as AgentMode]}`)
+      setConfirmAuto(false)
     } catch (err) {
       toast.error((err as Error).message)
     }
@@ -94,7 +109,7 @@ export function LearningSettingsCard() {
         <div className="flex flex-col gap-5">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="agent-mode">Mode agen</Label>
-            <Select value={mode} onValueChange={changeMode}>
+            <Select value={mode} onValueChange={(v) => changeMode(v)}>
               <SelectTrigger id="agent-mode" className="w-full sm:w-64">
                 <SelectValue />
               </SelectTrigger>
@@ -102,12 +117,29 @@ export function LearningSettingsCard() {
                 {data.modes.map((m) => (
                   <SelectItem key={m} value={m} disabled={!data.availableModes.includes(m)}>
                     {MODE_LABEL[m]}
-                    {!data.availableModes.includes(m) && ` (${MODE_PHASE[m]})`}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            <span className="text-xs text-muted-foreground">Mode Belajar: semua chat dijawab manusia, agen tidak mengirim apa pun ke pelanggan.</span>
+            <span className="text-xs text-muted-foreground">{MODE_HINT[mode]}</span>
+            <AlertDialog open={confirmAuto} onOpenChange={setConfirmAuto}>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Aktifkan mode Otomatis sekarang?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Syarat naik level belum tercapai
+                    {readinessQ.data
+                      ? ` (${readinessQ.data.approval.rate === null ? 'belum ada draf yang diputuskan' : `${String(readinessQ.data.approval.rate).replace('.', ',')}% disetujui tanpa edit dari ${readinessQ.data.approval.count} draf`}; target ${readinessQ.data.thresholds.minApprovalRate}% pada ${readinessQ.data.thresholds.approvalWindow} draf)`
+                      : ''}
+                    . Agen akan membalas pelanggan sendiri. Draf yang kena aturan pengecualian tetap masuk antrian persetujuan, dan kamu bisa turun level kapan saja.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Batal</AlertDialogCancel>
+                  <AlertDialogAction onClick={(e) => { e.preventDefault(); changeMode('otomatis', true) }}>Tetap aktifkan</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </div>
 
           <div className="flex flex-col gap-4 border-t border-[#F0F0F5] pt-4">
@@ -152,6 +184,10 @@ export function LearningSettingsCard() {
             <div className="flex flex-wrap gap-5">
               <NumField id="approval-rate" label="Persetujuan → Otomatis: tanpa edit" suffix="%" min={1} max={100} value={readiness.minApprovalRate} onChange={setR('minApprovalRate')} />
               <NumField id="approval-window" label="Dari draf terakhir" suffix="draf" min={5} value={readiness.approvalWindow} onChange={setR('approvalWindow')} />
+            </div>
+            <div className="flex flex-wrap gap-5">
+              <NumField id="max-down" label="Otomatis: batas balasan dinilai buruk" suffix="%" min={1} max={100} value={readiness.maxDownRate} onChange={setR('maxDownRate')} hint="Di atas ini, halaman Agen menyarankan turun ke Persetujuan" />
+              <NumField id="thumbs-window" label="Dari balasan dinilai terakhir" suffix="balasan" min={5} value={readiness.thumbsWindow} onChange={setR('thumbsWindow')} />
             </div>
           </div>
 
