@@ -108,6 +108,11 @@ export function useRealtime() {
       if (warn) toast.warning(notification.title, opts)
       else toast.info(notification.title, opts)
     })
+    // CAPI: event dibuat/terkirim/gagal → log, ringkasan, dan panel kontak.
+    socket.on('capi:update', ({ contactId }: { id?: number; contactId?: number | null }) => {
+      qc.invalidateQueries({ queryKey: ['capi'] })
+      if (contactId) qc.invalidateQueries({ queryKey: qk.chat(contactId) })
+    })
     socket.on('ai:health', (health: AiHealth) => {
       qc.setQueryData(qk.overview, (old: object | undefined) => (old ? { ...old, ai: health } : old))
       qc.invalidateQueries({ queryKey: qk.aiSettings })

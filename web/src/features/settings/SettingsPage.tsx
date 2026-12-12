@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router'
-import { Page, PhaseNotice, SkeletonCard } from '@/components/layout/Placeholder'
+import { Page } from '@/components/layout/Placeholder'
 import { PasswordCard } from './PasswordCard'
 import { WaConnection } from './WaConnection'
 import { AiProvidersCard } from './AiProviders'
@@ -8,6 +8,7 @@ import { LearningSettingsCard } from './LearningSettings'
 import { TelegramSettingsCard } from './TelegramSettings'
 import { GuardrailsCard, HandoverCard, MenuCard } from './AgentRules'
 import { HoursCard, LeadsCard, LimitsCard } from './LimitsSettings'
+import { CapiSettingsCard } from './CapiSettings'
 
 export function SettingsPage() {
   const { hash } = useLocation()
@@ -30,11 +31,8 @@ export function SettingsPage() {
       <HoursCard />
       <LimitsCard />
       <TelegramSettingsCard />
+      <CapiSettingsCard />
       <PasswordCard />
-      <PhaseNotice phase="fase 8">
-        Pengaturan berikut disimpan di database dan berlaku tanpa restart begitu fiturnya dibangun.
-      </PhaseNotice>
-      <SkeletonCard title="Meta Conversions API" rows={3} />
     </Page>
   )
 }

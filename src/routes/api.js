@@ -19,6 +19,8 @@ import { agentRouter } from './agent.js'
 import { handoverContact, returnToAgent } from '../core/handover.js'
 import { listNotifications, markNotificationsRead } from '../notify/index.js'
 import { markHotLead, clearHotLead } from '../core/leads.js'
+import { capiRouter } from './capi.js'
+import { recordClosing, queueEvent, contactCapiSummary } from '../core/capi.js'
 
 /** Status WA untuk dashboard, QR sudah dalam bentuk gambar (data URL). */
 export async function waStatusForClient() {
@@ -39,6 +41,7 @@ apiRouter.use('/ai', aiRouter)
 apiRouter.use('/learning', learningRouter)
 apiRouter.use('/telegram', telegramRouter)
 apiRouter.use('/agent', agentRouter)
+apiRouter.use('/capi', capiRouter)
 
 // ---------- koneksi WhatsApp ----------
 apiRouter.get('/wa/status', asyncRoute(async (req, res) => res.json(await waStatusForClient())))
@@ -87,8 +90,26 @@ apiRouter.get('/chats/:id', asyncRoute(async (req, res) => {
     contact,
     messageCount: countMessages(contact.id),
     messages: listMessages(contact.id, { before, limit: Math.min(200, Number(req.query.limit) || 50) }),
-    draft: getPendingDraft(contact.id)
+    draft: getPendingDraft(contact.id),
+    capi: contactCapiSummary(contact.id)
   })
+}))
+
+// ---------- closing & event Meta (fase 8) ----------
+// "Tandai Closing": body { value (IDR), note? }. Purchase dikirim hanya dari aksi admin ini.
+apiRouter.post('/chats/:id/closing', asyncRoute(async (req, res) => {
+  const id = Number(req.params.id)
+  const r = recordClosing(id, { value: req.body?.value, note: req.body?.note, by: 'admin' })
+  res.json({ ...r, contact: getContact(id), capi: contactCapiSummary(id) })
+}))
+
+// LeadSubmitted manual (mode "manual saja", atau kirim ulang setelah CAPI baru diaktifkan).
+apiRouter.post('/chats/:id/lead-event', asyncRoute(async (req, res) => {
+  const id = Number(req.params.id)
+  if (!getContact(id)) return res.status(404).json({ error: 'Kontak tidak ditemukan' })
+  const r = queueEvent(id, 'LeadSubmitted', { by: 'admin' })
+  if (!r.event) return res.status(409).json({ error: r.reason })
+  res.json({ ...r, capi: contactCapiSummary(id) })
 }))
 
 // ---------- antrian persetujuan ----------

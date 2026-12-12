@@ -14,9 +14,9 @@ import type { ChatDetail, Contact, Message } from '@/lib/types'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ContactAvatar } from './parts'
 import { ContactInfo } from './ContactPanel'
+import { ClosingDialog } from './ClosingDialog'
 import { DraftCard } from '@/features/approval/DraftCard'
 import { AutoRating } from '@/features/approval/AutoRating'
 
@@ -215,6 +215,7 @@ export function Conversation({ chatId, className }: { chatId: number; className?
   const chat = useChat(chatId)
   const now = useNow()
   const [infoOpen, setInfoOpen] = useState(false)
+  const [closingOpen, setClosingOpen] = useState(false)
   const [loadingOlder, setLoadingOlder] = useState(false)
   const [hasOlder, setHasOlder] = useState(true)
   const contact = chat.data?.contact
@@ -301,16 +302,12 @@ export function Conversation({ chatId, className }: { chatId: number; className?
         >
           {isHuman ? 'Kembalikan ke agen' : 'Ambil alih'}
         </Button>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span tabIndex={0} className="shrink-0 max-lg:hidden">
-              <Button className="h-9 bg-foreground px-3 font-semibold text-background hover:bg-foreground/85" disabled>
-                Tandai closing
-              </Button>
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>Tersedia di fase Atribusi iklan + CAPI (fase 8)</TooltipContent>
-        </Tooltip>
+        <Button
+          className="h-9 shrink-0 bg-foreground px-3 font-semibold text-background hover:bg-foreground/85 max-lg:hidden"
+          onClick={() => setClosingOpen(true)}
+        >
+          Tandai closing
+        </Button>
         <Button variant="ghost" size="icon-lg" className="size-10 min-[1400px]:hidden" onClick={() => setInfoOpen(true)} aria-label="Info kontak">
           <Info />
         </Button>
@@ -320,12 +317,13 @@ export function Conversation({ chatId, className }: { chatId: number; className?
       {chat.data.draft && <DraftCard key={chat.data.draft.id} draft={chat.data.draft} contactId={contact.id} />}
       <Composer contact={contact} />
 
+      <ClosingDialog contact={contact} open={closingOpen} onOpenChange={setClosingOpen} />
       <Sheet open={infoOpen} onOpenChange={setInfoOpen}>
         <SheetContent side="right" className="w-[320px] max-w-[90vw] p-5">
           <SheetHeader className="p-0">
             <SheetTitle>Info kontak</SheetTitle>
           </SheetHeader>
-          <ContactInfo contact={contact} messageCount={chat.data.messageCount} />
+          <ContactInfo contact={contact} messageCount={chat.data.messageCount} capi={chat.data.capi} />
         </SheetContent>
       </Sheet>
     </section>

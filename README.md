@@ -3,7 +3,7 @@
 Agen AI customer service WhatsApp untuk bisnis sendiri (Baileys v7, Node.js).
 Spesifikasi lengkap dan urutan fase ada di [CLAUDE.md](CLAUDE.md).
 
-**Status: Fase 7 (anti-spam, limit, hot lead, jam operasional).**
+**Status: Fase 8 (atribusi iklan + Meta Conversions API).**
 - Fase 1: koneksi WhatsApp (QR atau pairing code), reconnect otomatis, ping → pong, pemisahan
   pesan `fromMe` dari HP vs dari bot, log pesan mentah kontak baru, `/health`, Dockerfile.
 - Fase 2: dashboard **React + Vite + TypeScript + Tailwind + shadcn/ui** di `web/`, mengikuti kanvas
@@ -35,6 +35,12 @@ Spesifikasi lengkap dan urutan fase ada di [CLAUDE.md](CLAUDE.md).
   hari, daftar blokir, whitelist), **deteksi hot lead** (kata kunci + skor minat beli dari AI, tab
   Leads di halaman Kontak, tandai/hapus manual, notifikasi dashboard + Telegram), dan **jam
   operasional** opsional (pesan "di luar jam kerja" sekali per periode tutup, agen diam sampai buka).
+- Fase 8: **atribusi iklan Click-to-WhatsApp** (CTWA Click ID, ID iklan, headline, link iklan dari
+  `externalAdReply`, diisi juga untuk kontak lama dari pesan tersimpan), **Tandai closing** dengan
+  nilai transaksi (IDR), dan **Meta Conversions API**: LeadSubmitted otomatis saat pertama kali
+  hot lead (atau manual), Purchase dari Tandai closing, antrian dengan coba ulang, **Log CAPI**
+  (Kirim ulang, payload & respons Meta), **Kirim test event**, dan halaman **Analitik** (iklan vs
+  organik: kontak, hot lead, pembeli, closing, omzet).
 
 ## Jalankan lokal
 
@@ -95,6 +101,31 @@ npm test
    Isi juga `ADMIN_PASSWORD` dan `SESSION_SECRET` (string acak panjang).
 4. **Domains**: arahkan domain ke port `3000` (HTTPS otomatis). Cek `https://domain-anda/health`.
 5. Deploy, buka domain, masuk dengan `ADMIN_PASSWORD`, lalu hubungkan WhatsApp dari halaman **Pengaturan**.
+
+## Checklist uji Fase 8
+
+Butuh: Dataset ID (Events Manager), access token dengan izin `whatsapp_business_management` dan
+`whatsapp_business_manage_events`, WhatsApp Business Account ID, dan Page ID.
+
+- [ ] **Pengaturan → Meta Conversions API**: isi Dataset ID, access token, WABA ID, Page ID,
+      aktifkan, lalu Simpan. Status berubah menjadi "Aktif" dan token hanya tampil tersamar.
+- [ ] Isi `test_event_code` dari Events Manager → Test events, klik **Kirim test event**. Event
+      LeadSubmitted percobaan muncul di Test events Meta. Setelah selesai, **kosongkan lagi**
+      test_event_code (selama terisi, semua event dikirim sebagai test).
+- [ ] Klik iklan Click-to-WhatsApp dari HP lain lalu kirim pesan. Chat berlabel **Iklan**, panel
+      kontak menampilkan headline, CTWA Click ID, ID iklan, dan link iklan. Cek juga isi mentah di
+      `data/raw-first-messages.log`.
+- [ ] Dari chat iklan itu kirim "harganya berapa?". Kontak jadi hot lead dan **Event Meta →
+      LeadSubmitted** berubah menjadi "Terkirim" (sekali saja per kontak).
+- [ ] Klik **Tandai closing**, isi nilai (mis. 250.000) dan catatan. Purchase "Terkirim", riwayat
+      closing tampil di panel kontak, chat masuk label **Closing**.
+- [ ] Tandai closing di chat organik: closing tercatat, Purchase tidak dikirim (default hanya chat
+      iklan) kecuali "Kirim juga untuk chat organik" diaktifkan.
+- [ ] **Analitik**: angka iklan vs organik (kontak, hot lead, pembeli, closing, omzet) sesuai. **Log
+      CAPI** menampilkan semua event; klik panah untuk melihat payload dan respons Meta. Event gagal
+      bisa **Kirim ulang**.
+- [ ] Kontak iklan yang sudah ada sebelum Fase 8 ikut terdeteksi sebagai "Iklan" (diisi sekali
+      dari pesan tersimpan saat aplikasi pertama kali jalan).
 
 ## Checklist uji Fase 7
 
@@ -234,6 +265,23 @@ npm test
 - Pesan keluar dicatat di database **sebelum** jeda "sedang mengetik". Pesan pelanggan yang masuk
   selama jeda itu tetap dianggap belum dibalas, jadi agen membuat draf baru untuknya (perbaikan
   Fase 7; sebelumnya pertanyaan kedua bisa terlewat).
+- Atribusi iklan (Fase 8): field dibaca dari `contextInfo.externalAdReply` (proto Baileys 7.2.0:
+  `ctwaClid`, `sourceId`, `sourceUrl`, `sourceType`, `title`, `body`). Pratinjau tautan biasa juga
+  memakai `externalAdReply`, jadi chat dianggap dari iklan hanya jika ada `ctwaClid` atau
+  `sourceType = "ad"`. Jika kontak lama mengklik iklan lagi, `ctwa_clid` diperbarui ke klik
+  terbaru (yang relevan untuk event berikutnya); sumber tetap "iklan" sekali terdeteksi. Saat
+  pertama kali jalan, kontak organik diperiksa ulang dari kolom `messages.raw` (sekali saja).
+- CAPI mengikuti dokumentasi resmi "Conversions API for Business Messaging" (Graph API `v27.0`):
+  semua event memakai `action_source: "business_messaging"` dan `messaging_channel: "whatsapp"`.
+  Dengan Click ID: `user_data { whatsapp_business_account_id, ctwa_clid }`. Tanpa Click ID:
+  `user_data { page_id, whatsapp_business_account_id, ph: [sha256(nomor 62…)] }` (atribusi hanya 7
+  hari, sebagian negara). Meta tidak mendeduplikasi event ini, jadi LeadSubmitted dijaga sekali
+  per kontak di aplikasi. Purchase hanya dari tombol Tandai closing (agen tidak pernah mengirimnya).
+- Pengiriman CAPI lewat antrian `capi_events`: 429, 5xx, error jaringan/timeout, dan error Meta
+  yang ditandai sementara dicoba ulang setelah 1 mnt, 5 mnt, 30 mnt, 2 jam; error 4xx lain
+  langsung "gagal" dan bisa dikirim ulang dari Log CAPI. Access token hanya dikirim di URL request
+  ke Meta, tidak disimpan di log/payload. `test_event_code` ikut di semua event selama terisi.
+  Untuk uji lokal, `META_GRAPH_BASE` bisa diarahkan ke server tiruan.
 - Jangan commit `.env` atau folder `data/`.
 - Index kata kunci memakai FTS5 dengan tokenizer **trigram** ditambah stemming ringan Bahasa
   Indonesia pada pertanyaan, supaya "cicilan" cocok dengan "dicicil" dan "bayar" dengan "pembayaran".

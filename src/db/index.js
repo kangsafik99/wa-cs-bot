@@ -264,6 +264,44 @@ const MIGRATIONS = [
   CREATE INDEX idx_contacts_hot ON contacts(hot_lead, hot_lead_at DESC);
 
   ALTER TABLE messages ADD COLUMN ignored TEXT;            -- spam: tersimpan, tapi tidak diproses agen
+  `,
+  // 8: atribusi iklan, closing, log Conversions API (fase 8)
+  `
+  ALTER TABLE contacts ADD COLUMN ad_source_type TEXT;     -- sourceType dari externalAdReply (mis. ad)
+  ALTER TABLE contacts ADD COLUMN ad_clicked_at INTEGER;   -- waktu klik iklan terakhir yang terdeteksi
+  ALTER TABLE contacts ADD COLUMN closed_at INTEGER;       -- closing terakhir
+  CREATE INDEX idx_contacts_source ON contacts(source);
+
+  CREATE TABLE closings (
+    id          INTEGER PRIMARY KEY,
+    contact_id  INTEGER NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,
+    value       INTEGER NOT NULL,                -- IDR
+    note        TEXT,
+    created_by  TEXT,
+    created_at  INTEGER NOT NULL
+  );
+  CREATE INDEX idx_closings_contact ON closings(contact_id, created_at DESC);
+
+  CREATE TABLE capi_events (
+    id              INTEGER PRIMARY KEY,
+    contact_id      INTEGER REFERENCES contacts(id) ON DELETE SET NULL,
+    closing_id      INTEGER REFERENCES closings(id) ON DELETE SET NULL,
+    event_name      TEXT NOT NULL,               -- LeadSubmitted | Purchase
+    event_id        TEXT NOT NULL UNIQUE,
+    value           INTEGER,
+    payload         TEXT NOT NULL,               -- JSON satu event (tanpa access token)
+    status          TEXT NOT NULL,               -- pending | sent | failed
+    attempts        INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at INTEGER,
+    response        TEXT,                        -- respons Meta terakhir (JSON)
+    error           TEXT,
+    test            INTEGER NOT NULL DEFAULT 0,  -- 1 = test event (test_event_code)
+    created_by      TEXT,
+    created_at      INTEGER NOT NULL,
+    sent_at         INTEGER
+  );
+  CREATE INDEX idx_capi_contact ON capi_events(contact_id, event_name);
+  CREATE INDEX idx_capi_status ON capi_events(status, next_attempt_at);
   `
 ]
 

@@ -1,12 +1,14 @@
 import { Link } from 'react-router'
-import { useStats, useWa } from '@/lib/queries'
-import { Page, PhaseNotice, StatTile } from '@/components/layout/Placeholder'
+import { useAttributionStats, useStats, useWa } from '@/lib/queries'
+import { formatRupiah } from '@/lib/format'
+import { Page, StatTile } from '@/components/layout/Placeholder'
 import { Button } from '@/components/ui/button'
 
 export function OverviewPage() {
   const stats = useStats()
   const wa = useWa()
   const s = stats.data
+  const attr = useAttributionStats().data
   const v = (n: number | undefined) => (n === undefined ? '…' : n)
   return (
     <Page>
@@ -30,7 +32,15 @@ export function OverviewPage() {
         </Link>
         <StatTile label="Balasan otomatis hari ini" value={v(s?.autoToday)} />
       </div>
-      <PhaseNotice phase="fase 8">Grafik tren dan atribusi iklan akan tampil di sini.</PhaseNotice>
+      <Link to="/analitik" className="grid grid-cols-2 gap-3 rounded-2xl focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none md:grid-cols-3">
+        <StatTile label="Kontak dari iklan" value={attr ? attr.ad.contacts : '…'} hint={attr ? `${attr.ad.leads} hot lead` : undefined} />
+        <StatTile label="Closing" value={attr ? attr.ad.closings + attr.organic.closings : '…'} hint={attr ? `${attr.ad.closings} dari iklan` : undefined} />
+        <StatTile
+          label="Omzet tercatat"
+          value={attr ? <span className="text-xl">{formatRupiah(attr.ad.revenue + attr.organic.revenue)}</span> : '…'}
+          hint={attr ? `Iklan ${formatRupiah(attr.ad.revenue)}` : undefined}
+        />
+      </Link>
     </Page>
   )
 }

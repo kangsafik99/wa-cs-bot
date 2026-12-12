@@ -17,6 +17,7 @@ const FILTERS: { key: QueueKey; label: string }[] = [
   { key: 'hot', label: 'Leads' },
   { key: 'iklan', label: 'Dari iklan' },
   { key: 'human', label: 'Ditangani manusia' },
+  { key: 'closing', label: 'Closing' },
 ]
 
 export function ContactsPage() {
@@ -85,6 +86,7 @@ export function ContactsPage() {
                       <div className="flex flex-wrap gap-1">
                         {c.status === 'human' ? <Tag tone="human">Manusia</Tag> : <Tag tone="neutral">Agen</Tag>}
                         {!!c.hot_lead && <Tag tone="hot">Hot lead</Tag>}
+                        {!!c.closed_at && <Tag tone="ok">Closing</Tag>}
                       </div>
                     </TableCell>
                     <TableCell className="text-right font-semibold tabular-nums">{c.lead_score ?? <span className="text-muted-foreground">—</span>}</TableCell>

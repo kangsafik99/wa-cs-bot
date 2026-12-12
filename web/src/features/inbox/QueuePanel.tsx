@@ -16,7 +16,7 @@ export const QUEUES: { key: QueueKey; label: string; hint?: string }[] = [
 export const LABELS: { key: QueueKey; label: string; dot: string; hint?: string }[] = [
   { key: 'iklan', label: 'Dari Iklan', dot: 'bg-[#2563EB]' },
   { key: 'hot', label: 'Hot lead', dot: 'bg-danger' },
-  { key: 'closing', label: 'Closing', dot: 'bg-ok', hint: 'Tandai closing di fase 8' },
+  { key: 'closing', label: 'Closing', dot: 'bg-ok' },
 ]
 
 export const QUEUE_TITLE: Record<QueueKey, string> = Object.fromEntries(

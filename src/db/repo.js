@@ -85,7 +85,7 @@ export function upsertContact(identity, { name } = {}) {
   })()
 }
 
-// Filter antrian & label inbox. Closing terisi di fase 8.
+// Filter antrian & label inbox.
 export const QUEUE_FILTERS = {
   semua: '1',
   perlu_dibalas: `last_direction = 'in'`,
@@ -95,7 +95,7 @@ export const QUEUE_FILTERS = {
   selesai: `last_direction = 'out'`,
   iklan: `source = 'ad'`,
   hot: 'hot_lead = 1',
-  closing: '0'
+  closing: 'closed_at IS NOT NULL'
 }
 
 /**

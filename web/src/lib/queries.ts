@@ -4,6 +4,7 @@ import { api } from './api'
 import type {
   AiSettings, AppNotification, BusinessIdentity, TelegramSettings, TelegramType, ChatDetail, Contact, Example, ExampleFilter, ExampleStats, KnowledgeChunk, KnowledgeSource,
   KnowledgeStats, LearningConfig, Overview, QueueCounts, QueueKey, Readiness, ShadowDraft, Stats, StyleInfo, WaInfo, Guardrails, HandoverSettings, MenuSettings, LimitSettings, LeadSettings, HoursSettings,
+  CapiSettings, CapiEvent, CapiStatus, AttributionStats,
 } from './types'
 
 export const qk = {
@@ -31,6 +32,9 @@ export const qk = {
   limits: ['agent', 'limits'] as const,
   leads: ['agent', 'leads'] as const,
   hours: ['agent', 'hours'] as const,
+  capiSettings: ['capi', 'settings'] as const,
+  capiEvents: (status: string) => ['capi', 'events', status] as const,
+  capiStats: ['capi', 'stats'] as const,
 }
 
 export const useMe = () =>
@@ -129,3 +133,15 @@ export const useLeadSettings = () =>
 
 export const useHoursSettings = () =>
   useQuery({ queryKey: qk.hours, queryFn: () => api<{ settings: HoursSettings; openNow: boolean; defaults?: HoursSettings }>('/agent/hours') })
+
+export const useCapiSettings = () =>
+  useQuery({ queryKey: qk.capiSettings, queryFn: () => api<{ settings: CapiSettings }>('/capi/settings') })
+
+export const useCapiEvents = (status: CapiStatus | 'semua') =>
+  useQuery({
+    queryKey: qk.capiEvents(status),
+    queryFn: () => api<CapiEvent[]>(`/capi/events${status === 'semua' ? '' : `?status=${status}`}`),
+    placeholderData: (prev) => prev,
+  })
+
+export const useAttributionStats = () => useQuery({ queryKey: qk.capiStats, queryFn: () => api<AttributionStats>('/capi/stats') })

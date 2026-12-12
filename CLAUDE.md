@@ -148,13 +148,15 @@ Bahasa UI dan balasan default: **Bahasa Indonesia**.
 - **Event yang dikirim** (masing-masing maksimal sekali per kontak, kecuali Purchase yang boleh berulang untuk transaksi berbeda):
   - `LeadSubmitted`: otomatis saat kontak pertama kali terdeteksi hot lead (ada toggle on/off dan opsi "manual saja").
   - `Purchase`: saat admin mengklik **"Tandai Closing"** di dashboard dan mengisi nilai transaksi (IDR). Agen boleh memberi saran "kemungkinan closing", tapi **tidak boleh** mengirim Purchase secara otomatis.
-- **Format pengiriman:**
-  - Jika `ctwa_clid` ada: `action_source: "business_messaging"`, `messaging_channel: "whatsapp"`, `user_data: { ctwa_clid, page_id }` (ctwa_clid tidak di-hash).
-  - Jika `ctwa_clid` tidak ada (fallback): `action_source: "chat"`, `user_data.ph` = nomor HP format E.164 tanpa `+`, di-hash SHA-256 (sesuai aturan normalisasi Meta).
+- **Format pengiriman** (disesuaikan dengan dokumentasi resmi "Conversions API for Business Messaging", diperbarui 16 Nov 2026; disetujui pemilik pada Fase 8):
+  - Semua event: `action_source: "business_messaging"`, `messaging_channel: "whatsapp"`.
+  - Jika `ctwa_clid` ada: `user_data: { whatsapp_business_account_id, ctwa_clid }` (ctwa_clid tidak di-hash).
+  - Jika `ctwa_clid` tidak ada (fallback): `user_data: { page_id, whatsapp_business_account_id, ph }`, dengan `ph` = nomor HP format E.164 tanpa `+`, di-hash SHA-256 (sesuai aturan normalisasi Meta). Menurut docs, atribusi jalur ini hanya 7 hari dan hanya di sebagian negara.
+  - Meta **tidak** mendeduplikasi event business messaging, jadi aplikasi sendiri yang menjaga "maksimal sekali" (LeadSubmitted sekali per kontak).
   - `custom_data: { currency: "IDR", value }` untuk Purchase.
   - `event_id` unik per event untuk deduplikasi, dan `event_time` dalam detik.
   - Endpoint `POST https://graph.facebook.com/{versi}/{DATASET_ID}/events`. **Cek versi Graph API terbaru dan aturan field di dokumentasi resmi Conversions API for Business Messaging sebelum implementasi.**
-- **Config di dashboard:** Dataset ID, CAPI access token (tersamar), Facebook Page ID, versi Graph API, `test_event_code` (opsional), toggle aktif/nonaktif, toggle "kirim juga untuk chat organik" (default: hanya chat dari iklan), dan toggle LeadSubmitted otomatis/manual.
+- **Config di dashboard:** Dataset ID, CAPI access token (tersamar), WhatsApp Business Account ID, Facebook Page ID, versi Graph API (default `v27.0`), `test_event_code` (opsional), toggle aktif/nonaktif, toggle "kirim juga untuk chat organik" (default: hanya chat dari iklan), dan toggle LeadSubmitted otomatis/manual.
 - **Log & retry:** tabel `capi_events` (kontak, event, payload, status, response Meta, waktu). Jika gagal, coba ulang dengan backoff. Halaman log CAPI punya tombol "Kirim ulang" dan "Kirim test event".
 - Error dari Meta tidak boleh membuat bot crash.
 

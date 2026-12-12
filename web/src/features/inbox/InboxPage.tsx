@@ -40,7 +40,7 @@ export function InboxPage() {
       {id !== null ? (
         <>
           <Conversation key={id} chatId={id} className="min-w-0 flex-1" />
-          {chat.data && <ContactPanel contact={chat.data.contact} messageCount={chat.data.messageCount} className="hidden min-[1400px]:block" />}
+          {chat.data && <ContactPanel contact={chat.data.contact} messageCount={chat.data.messageCount} capi={chat.data.capi} className="hidden min-[1400px]:block" />}
         </>
       ) : (
         <div className="hidden flex-1 place-items-center rounded-2xl border bg-card md:grid">

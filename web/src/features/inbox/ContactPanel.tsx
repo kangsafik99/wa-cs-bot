@@ -1,19 +1,20 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Check, X } from 'lucide-react'
+import { Check, Copy, ExternalLink, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { qk } from '@/lib/queries'
-import type { ChatDetail } from '@/lib/types'
+import type { CapiStatus, ChatDetail, ContactCapi } from '@/lib/types'
 import { cn } from 'cn'
-import { displayName, formatDay, formatPhone, MODE_LABEL } from '@/lib/format'
+import { displayName, formatDateTime, formatDay, formatPhone, formatRupiah, MODE_LABEL } from '@/lib/format'
 import { useOverview } from '@/lib/queries'
 import type { Contact } from '@/lib/types'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ContactAvatar, SectionLabel, Tag } from './parts'
+import { ClosingDialog } from './ClosingDialog'
 
-export function ContactInfo({ contact, messageCount }: { contact: Contact; messageCount: number }) {
+export function ContactInfo({ contact, messageCount, capi }: { contact: Contact; messageCount: number; capi?: ContactCapi }) {
   const overview = useOverview()
   const mode = overview.data?.agentMode ?? 'belajar'
   return (
@@ -39,40 +40,8 @@ export function ContactInfo({ contact, messageCount }: { contact: Contact; messa
         </div>
       </div>
       <LeadSection contact={contact} />
-      <div className="flex flex-col gap-1.5">
-        <SectionLabel>Sumber</SectionLabel>
-        {contact.source === 'ad' ? (
-          <>
-            <div className="flex items-center gap-2">
-              <Tag tone="ad">Iklan CTWA</Tag>
-              {contact.ctwa_clid ? (
-                <span className="inline-flex items-center gap-1 font-medium text-[#15803D]">
-                  Click ID <Check className="size-3.5" aria-label="ada" />
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 text-muted-foreground">
-                  Click ID <X className="size-3.5" aria-label="tidak ada" />
-                </span>
-              )}
-            </div>
-            {contact.ad_headline && <div className="text-[#3A3A47]">“{contact.ad_headline}”</div>}
-          </>
-        ) : (
-          <div className="text-[#3A3A47]">Organik</div>
-        )}
-        <div className="text-xs text-muted-foreground">Pertama chat {formatDay(contact.first_seen_at)}</div>
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <SectionLabel>Event Meta</SectionLabel>
-        <div className="flex justify-between">
-          <span>LeadSubmitted</span>
-          <span className="text-muted-foreground">Belum</span>
-        </div>
-        <div className="flex justify-between">
-          <span>Purchase</span>
-          <span className="text-muted-foreground">Belum</span>
-        </div>
-      </div>
+      <SourceSection contact={contact} />
+      <MetaEvents contact={contact} capi={capi} />
       <div className="flex flex-col gap-1.5">
         <SectionLabel>Status</SectionLabel>
         <div>
@@ -160,10 +129,143 @@ function LearningToggle({ contact }: { contact: Contact }) {
   )
 }
 
-export function ContactPanel({ contact, messageCount, className }: { contact: Contact; messageCount: number; className?: string }) {
+export function ContactPanel({ contact, messageCount, capi, className }: { contact: Contact; messageCount: number; capi?: ContactCapi; className?: string }) {
   return (
     <aside aria-label="Info kontak" className={cn('w-[290px] shrink-0 overflow-y-auto rounded-2xl border bg-card p-[18px]', className)}>
-      <ContactInfo contact={contact} messageCount={messageCount} />
+      <ContactInfo contact={contact} messageCount={messageCount} capi={capi} />
     </aside>
+  )
+}
+
+/** Sumber chat: iklan CTWA (headline, Click ID, ad/source ID, link) atau organik. */
+function SourceSection({ contact }: { contact: Contact }) {
+  const copy = (v: string) => navigator.clipboard?.writeText(v).then(() => toast.success('Disalin'), () => {})
+  return (
+    <div className="flex flex-col gap-1.5">
+      <SectionLabel>Sumber</SectionLabel>
+      {contact.source === 'ad' ? (
+        <>
+          <div className="flex items-center gap-2">
+            <Tag tone="ad">Iklan CTWA</Tag>
+            {contact.ctwa_clid ? (
+              <span className="inline-flex items-center gap-1 font-medium text-[#15803D]">
+                Click ID <Check className="size-3.5" aria-label="ada" />
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-muted-foreground" title="Tanpa Click ID, event dikirim memakai nomor HP yang di-hash">
+                Click ID <X className="size-3.5" aria-label="tidak ada" />
+              </span>
+            )}
+          </div>
+          {contact.ad_headline && <div className="text-[#3A3A47]">“{contact.ad_headline}”</div>}
+          {contact.ctwa_clid && (
+            <button
+              type="button"
+              onClick={() => copy(contact.ctwa_clid!)}
+              className="group flex items-center gap-1.5 rounded-lg bg-background px-2 py-1.5 text-left"
+              title="Salin CTWA Click ID"
+            >
+              <span className="text-xs text-muted-foreground">CTWA Click ID</span>
+              <code className="min-w-0 flex-1 truncate text-xs">{contact.ctwa_clid}</code>
+              <Copy className="size-3.5 shrink-0 text-muted-foreground group-hover:text-foreground" aria-hidden />
+            </button>
+          )}
+          {contact.ad_id && (
+            <div className="text-xs text-muted-foreground">
+              ID iklan/sumber: <code className="text-foreground">{contact.ad_id}</code>
+            </div>
+          )}
+          {contact.ad_source_url && (
+            <a href={contact.ad_source_url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-xs text-primary underline">
+              Buka iklan <ExternalLink className="size-3" aria-hidden />
+            </a>
+          )}
+          {contact.ad_clicked_at && <div className="text-xs text-muted-foreground">Klik iklan terakhir {formatDateTime(contact.ad_clicked_at)}</div>}
+        </>
+      ) : (
+        <div className="text-[#3A3A47]">Organik</div>
+      )}
+      <div className="text-xs text-muted-foreground">Pertama chat {formatDay(contact.first_seen_at)}</div>
+    </div>
+  )
+}
+
+const EV_STATUS: Record<CapiStatus, { label: string; cls: string }> = {
+  sent: { label: 'Terkirim', cls: 'text-[#15803D] font-medium' },
+  pending: { label: 'Antri', cls: 'text-warn-fg font-medium' },
+  failed: { label: 'Gagal', cls: 'text-destructive font-medium' },
+}
+
+/** Event Meta (LeadSubmitted / Purchase), riwayat closing, dan tombol Tandai closing. */
+function MetaEvents({ contact, capi }: { contact: Contact; capi?: ContactCapi }) {
+  const qc = useQueryClient()
+  const [busy, setBusy] = useState(false)
+  const [closingOpen, setClosingOpen] = useState(false)
+  const lead = capi?.lead
+  const purchases = capi?.purchases ?? []
+  const closings = capi?.closings ?? []
+  const total = closings.reduce((a, c) => a + c.value, 0)
+
+  const sendLead = async () => {
+    setBusy(true)
+    try {
+      const r = await api<{ capi: ContactCapi }>(`/chats/${contact.id}/lead-event`, { body: {} })
+      qc.setQueryData<ChatDetail>(qk.chat(contact.id), (old) => (old ? { ...old, capi: r.capi } : old))
+      qc.invalidateQueries({ queryKey: ['capi'] })
+      toast.success('LeadSubmitted masuk antrian kirim ke Meta')
+    } catch (err) {
+      toast.error((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const st = (s: CapiStatus, error?: string | null) => (
+    <span className={EV_STATUS[s].cls} title={error || undefined}>{EV_STATUS[s].label}</span>
+  )
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <SectionLabel>Event Meta</SectionLabel>
+      <div className="flex items-center justify-between gap-2">
+        <span>LeadSubmitted</span>
+        {lead ? st(lead.status, lead.error) : <span className="text-muted-foreground">Belum</span>}
+      </div>
+      {lead?.status === 'failed' && lead.error && <div className="text-xs text-destructive">{lead.error}</div>}
+      {!lead && (
+        <Button variant="outline" size="sm" className="self-start" onClick={sendLead} disabled={busy}>
+          Kirim LeadSubmitted
+        </Button>
+      )}
+      <div className="flex items-center justify-between gap-2">
+        <span>Purchase</span>
+        {purchases.length ? (
+          <span className="flex items-center gap-1.5">
+            {purchases.length > 1 && <span className="text-xs text-muted-foreground">{purchases.length}×</span>}
+            {st(purchases[0].status, purchases[0].error)}
+          </span>
+        ) : (
+          <span className="text-muted-foreground">Belum</span>
+        )}
+      </div>
+      {closings.length > 0 && (
+        <div className="flex flex-col gap-1 rounded-xl bg-background p-2.5">
+          <div className="flex justify-between text-xs text-muted-foreground">
+            <span>{closings.length} closing</span>
+            <span className="font-semibold text-foreground tabular-nums">{formatRupiah(total)}</span>
+          </div>
+          {closings.slice(0, 3).map((c) => (
+            <div key={c.id} className="flex justify-between gap-2 text-xs" title={c.note || undefined}>
+              <span className="truncate text-muted-foreground">{formatDateTime(c.created_at)}{c.note ? ` · ${c.note}` : ''}</span>
+              <span className="shrink-0 tabular-nums">{formatRupiah(c.value)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <Button size="sm" className="self-start bg-foreground text-background hover:bg-foreground/85" onClick={() => setClosingOpen(true)}>
+        Tandai closing
+      </Button>
+      <ClosingDialog contact={contact} open={closingOpen} onOpenChange={setClosingOpen} />
+    </div>
   )
 }

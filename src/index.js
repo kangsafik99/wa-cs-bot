@@ -14,6 +14,8 @@ import { wa } from './wa/client.js'
 import { attachRouter } from './core/router.js'
 import { startAgent, stopAgent, setAgentTransport } from './core/agent/modes.js'
 import { startHandover, stopHandover } from './core/handover.js'
+import { startCapi, stopCapi } from './core/capi.js'
+import { backfillAttribution } from './core/attribution.js'
 import { sendText } from './wa/send.js'
 import { readinessStats } from './core/agent/scoring.js'
 import { startNotifier, stopNotifier, setReadinessSource } from './notify/index.js'
@@ -64,6 +66,13 @@ async function main() {
   })
   startAgent()
   startHandover()
+  // Fase 8: isi atribusi iklan kontak lama (sekali), lalu antrian Conversions API.
+  try {
+    backfillAttribution()
+  } catch (err) {
+    logger.error({ err }, 'backfill atribusi iklan gagal')
+  }
+  startCapi()
   setReadinessSource(readinessStats)
   startNotifier({ wa })
   await wa.start()
@@ -76,6 +85,7 @@ async function main() {
     logger.info({ signal }, 'mematikan aplikasi...')
     stopAgent()
     stopHandover()
+    stopCapi()
     stopNotifier()
     const force = setTimeout(() => process.exit(1), 10_000)
     force.unref()

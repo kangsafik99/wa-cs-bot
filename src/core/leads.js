@@ -8,6 +8,7 @@ import { logger } from '../logger.js'
 import { notify } from '../notify/index.js'
 import { esc } from '../notify/telegram.js'
 import { findKeyword, normalizeKeywords } from './keywords.js'
+import { onHotLead } from './capi.js'
 
 const log = logger.child({ mod: 'leads' })
 const now = () => Math.floor(Date.now() / 1000)
@@ -59,6 +60,8 @@ export function markHotLead(contactId, { reason, by = 'sistem', message = '', no
       .join('\n')
     notify({ type: 'hot_lead', title: `Hot lead baru · ${label}`, body: reason, contactId, html }).catch((err) => log.warn({ err: err.message }, 'notifikasi hot lead gagal'))
   }
+  // Event Meta LeadSubmitted (fase 8): sekali per kontak, jika CAPI aktif + mode otomatis.
+  onHotLead(contactId)
   return true
 }
 

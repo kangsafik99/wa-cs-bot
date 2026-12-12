@@ -114,3 +114,13 @@ export function mediaLabel(type: string | null) {
 }
 
 export const MODE_LABEL = { belajar: 'Belajar', persetujuan: 'Persetujuan', otomatis: 'Otomatis' } as const
+
+const RUPIAH = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 })
+/** 250000 → "Rp 250.000" */
+export const formatRupiah = (n: number | null | undefined) => (n == null ? '—' : RUPIAH.format(n).replace(/ /g, ' '))
+
+/** Tanggal + jam singkat dari detik unix, mis. "12 Des 14.05". */
+export function formatDateTime(ts: number | null | undefined) {
+  if (!ts) return '—'
+  return new Date(ts * 1000).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+}

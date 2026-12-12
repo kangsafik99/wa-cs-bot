@@ -1,14 +1,14 @@
 // Alur pesan masuk (lihat CLAUDE.md):
 //   filter (grup/status/newsletter di wa/message.js; daftar blokir di sini)
 //   → ratelimit (pesan berlebih tetap disimpan, ditandai 'spam', agen diam)
-//   → simpan pesan → (kontak baru: catat pesan mentah) → deteksi hot lead
+//   → simpan pesan → atribusi iklan (externalAdReply) → (kontak baru: catat pesan mentah)
+//   → deteksi hot lead (+ LeadSubmitted ke Meta CAPI)
 //   → kontak berstatus human? berhenti (dashboard sudah menerima pesannya)
 //   → kata kunci handover? handover (tanpa balasan ke pelanggan)
 //   → menu aktif & cocok? balasan menu (deterministik, semua mode)
 //   → di luar jam kerja? pesan jam kerja (sekali per periode tutup), agen diam
 //   → agen sesuai mode (core/agent/modes.js)
 // Balasan manusia (HP/dashboard) dijadikan contoh lewat event bus di modes.js.
-// Fase 8 menambahkan atribusi iklan.
 import { BufferJSON } from 'baileys'
 import { config } from '../config.js'
 import { logger } from '../logger.js'
@@ -24,6 +24,7 @@ import { getMenuSettings, matchMenu, renderMenu } from './menu.js'
 import { getLimits, isBlocked, exceedsPerMinute } from './ratelimit.js'
 import { detectLeadKeyword } from './leads.js'
 import { getHours, isOpen, needsHoursNotice } from './hours.js'
+import { attributeMessage } from './attribution.js'
 
 const log = logger.child({ mod: 'router' })
 
@@ -80,6 +81,12 @@ export async function handleMessage(wa, { msg, type, direction, identity, conten
   // Pesan masuk dari pelanggan. Hanya proses yang realtime (notify),
   // bukan pesan riwayat/backfill (append).
   if (type !== 'notify') return
+  // Atribusi iklan Click-to-WhatsApp (sebelum deteksi hot lead, supaya LeadSubmitted tahu sumbernya).
+  try {
+    attributeMessage(contact.id, msg)
+  } catch (err) {
+    log.error({ err: err?.message }, 'atribusi iklan gagal')
+  }
   if (spam) {
     log.warn({ ...summary, perMinute: limits.perMinute }, 'limit pesan per menit terlampaui: pesan disimpan, agen mengabaikan')
     return

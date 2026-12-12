@@ -28,6 +28,9 @@ export interface Contact {
   hot_lead?: number
   hot_lead_at?: number | null
   lead_reason?: string | null
+  ad_source_type?: string | null
+  ad_clicked_at?: number | null
+  closed_at?: number | null
 }
 
 export type Sender = 'customer' | 'bot' | 'human_dashboard' | 'human_phone'
@@ -55,6 +58,7 @@ export interface ChatDetail {
   messageCount: number
   messages: Message[]
   draft: ApprovalDraft | null
+  capi?: ContactCapi
 }
 
 /** Draf persetujuan yang menunggu admin (Kirim / Edit lalu kirim / Tolak). */
@@ -513,4 +517,71 @@ export interface HoursSettings {
   /** '0' = Minggu … '6' = Sabtu; null = tutup */
   days: Record<string, DayHours | null>
   message: string
+}
+
+// ---------- fase 8: atribusi iklan + Conversions API ----------
+export type CapiStatus = 'pending' | 'sent' | 'failed'
+
+export interface CapiSettings {
+  enabled: boolean
+  datasetId: string
+  pageId: string
+  wabaId: string
+  graphVersion: string
+  testEventCode: string
+  includeOrganic: boolean
+  leadMode: 'auto' | 'manual'
+  hasToken: boolean
+  tokenMasked: string
+  ready: boolean
+}
+
+export interface CapiEvent {
+  id: number
+  contact_id: number | null
+  closing_id: number | null
+  event_name: 'LeadSubmitted' | 'Purchase'
+  event_id: string
+  value: number | null
+  payload: Record<string, unknown> | null
+  status: CapiStatus
+  attempts: number
+  next_attempt_at: number | null
+  response: unknown
+  error: string | null
+  test: number
+  created_by: string | null
+  created_at: number
+  sent_at: number | null
+  contact_name?: string | null
+  contact_phone?: string | null
+}
+
+export interface Closing {
+  id: number
+  contact_id: number
+  value: number
+  note: string | null
+  created_by: string | null
+  created_at: number
+}
+
+export interface ContactCapi {
+  lead: Pick<CapiEvent, 'id' | 'status' | 'error' | 'created_at' | 'sent_at'> | null
+  purchases: Pick<CapiEvent, 'id' | 'status' | 'value' | 'error' | 'created_at' | 'sent_at'>[]
+  closings: Closing[]
+}
+
+export interface SourceStats {
+  contacts: number
+  leads: number
+  closings: number
+  buyers: number
+  revenue: number
+}
+
+export interface AttributionStats {
+  ad: SourceStats
+  organic: SourceStats
+  capi: Record<CapiStatus, number>
 }
