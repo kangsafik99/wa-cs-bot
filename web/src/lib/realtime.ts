@@ -1,9 +1,14 @@
 // Socket.IO: event realtime dari backend → cache TanStack Query.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
 import { io, type Socket } from 'socket.io-client'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import { qk } from './queries'
-import type { AiHealth, ChatDetail, Contact, Message, WaInfo } from './types'
+import type { AiHealth, AppNotification, ChatDetail, Contact, Message, WaInfo } from './types'
+
+// Notifikasi yang juga muncul sebagai toast (yang lain cukup di lonceng).
+const TOAST_TYPES = new Set(['draft_pending', 'ai_all_failed', 'handover', 'level_suggestion', 'wa_down', 'ai_primary_down'])
 
 function upsertMessage(qc: QueryClient, contactId: number, message: Message, contact?: Contact) {
   qc.setQueryData<ChatDetail>(qk.chat(contactId), (old) => {
@@ -22,6 +27,9 @@ function upsertMessage(qc: QueryClient, contactId: number, message: Message, con
 /** Sambungkan socket selama komponen terpasang. Mengembalikan status koneksi socket. */
 export function useRealtime() {
   const qc = useQueryClient()
+  const navigate = useNavigate()
+  const navRef = useRef(navigate)
+  navRef.current = navigate
   const [connected, setConnected] = useState(false)
 
   useEffect(() => {
@@ -81,6 +89,24 @@ export function useRealtime() {
     socket.on('agent:mode', ({ mode }: { mode: string }) => {
       qc.setQueryData(qk.overview, (old: object | undefined) => (old ? { ...old, agentMode: mode } : old))
       qc.invalidateQueries({ queryKey: ['learning'] })
+    })
+    // Draf persetujuan dibuat/dikirim/ditolak/kedaluwarsa/didahului.
+    socket.on('draft:update', ({ contactId }: { contactId: number }) => {
+      if (contactId) qc.invalidateQueries({ queryKey: qk.chat(contactId) })
+      qc.invalidateQueries({ queryKey: qk.overview })
+      refreshLists()
+    })
+    socket.on('notification', ({ notification }: { notification?: AppNotification; unread: number }) => {
+      qc.invalidateQueries({ queryKey: qk.notifications })
+      if (!notification || !TOAST_TYPES.has(notification.type)) return
+      const warn = ['ai_all_failed', 'wa_down', 'ai_primary_down', 'handover'].includes(notification.type)
+      const open = notification.contact_id ? `/inbox/${notification.contact_id}` : notification.type === 'level_suggestion' ? '/agen' : null
+      const opts = {
+        description: notification.body?.slice(0, 140) || undefined,
+        action: open ? { label: 'Buka', onClick: () => navRef.current(open) } : undefined,
+      }
+      if (warn) toast.warning(notification.title, opts)
+      else toast.info(notification.title, opts)
     })
     socket.on('ai:health', (health: AiHealth) => {
       qc.setQueryData(qk.overview, (old: object | undefined) => (old ? { ...old, ai: health } : old))

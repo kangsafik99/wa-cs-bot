@@ -40,6 +40,8 @@ export function attachSocket(httpServer, sessionMiddleware) {
     }, 500)
   })
   bus.on('agent:mode', forward('agent:mode'))
+  bus.on('draft:update', forward('draft:update'))
+  bus.on('notification', forward('notification'))
   bus.on('wa:status', async () => {
     try {
       io.emit('wa:status', await waStatusForClient())

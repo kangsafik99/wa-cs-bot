@@ -1,12 +1,12 @@
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { Bell, LogOut, MessageCircle, Settings } from 'lucide-react'
+import { AlertTriangle, Bell, Clock, FileText, LogOut, MessageCircle, Settings, TrendingUp, Wifi } from 'lucide-react'
 import { cn } from 'cn'
 import { api } from '@/lib/api'
-import { qk, useOverview, useQueues, useWa } from '@/lib/queries'
+import { qk, useNotifications, useOverview, useQueues, useWa } from '@/lib/queries'
 import { useRealtime } from '@/lib/realtime'
-import { MODE_LABEL } from '@/lib/format'
-import type { WaStatus } from '@/lib/types'
+import { MODE_LABEL, formatListTime } from '@/lib/format'
+import type { AppNotification, WaStatus } from '@/lib/types'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -156,6 +156,86 @@ function RailLink({ item, badge }: { item: (typeof NAV)[number]; badge?: number 
   )
 }
 
+const NOTIF_ICON: Record<string, typeof Bell> = {
+  draft_pending: FileText,
+  draft_reminder: Clock,
+  ai_all_failed: AlertTriangle,
+  handover: AlertTriangle,
+  ai_primary_down: AlertTriangle,
+  ai_primary_up: TrendingUp,
+  wa_down: Wifi,
+  wa_up: Wifi,
+  level_suggestion: TrendingUp,
+}
+const NOTIF_WARN = new Set(['ai_all_failed', 'handover', 'ai_primary_down', 'wa_down'])
+
+function notifTarget(n: AppNotification) {
+  if (n.contact_id) return `/inbox/${n.contact_id}`
+  if (n.type === 'level_suggestion') return '/agen'
+  if (n.type.startsWith('wa_') || n.type.startsWith('ai_primary')) return '/pengaturan'
+  return null
+}
+
+/** Lonceng notifikasi: draf baru, handover, AI gagal, WA terputus, saran naik level. */
+function NotificationBell() {
+  const qc = useQueryClient()
+  const navigate = useNavigate()
+  const { data } = useNotifications()
+  const unread = data?.unread ?? 0
+  const markRead = () => {
+    if (!unread) return
+    api('/notifications/read', { body: {} })
+      .then(() => qc.setQueryData(qk.notifications, (old: { items: AppNotification[]; unread: number } | undefined) =>
+        old ? { items: old.items.map((n) => ({ ...n, read: 1 })), unread: 0 } : old))
+      .catch(() => {})
+  }
+  return (
+    <DropdownMenu onOpenChange={(o) => !o && markRead()}>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="icon-lg" className="relative rounded-full bg-card" aria-label={unread ? `Notifikasi, ${unread} belum dibaca` : 'Notifikasi'}>
+          <Bell />
+          {unread > 0 && (
+            <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-danger px-1 text-[10px] leading-4 font-bold text-white">
+              {unread > 99 ? '99+' : unread}
+            </span>
+          )}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-[340px] max-w-[calc(100vw-24px)] p-1">
+        <DropdownMenuLabel className="flex items-center">
+          Notifikasi
+          {unread > 0 && <span className="ml-auto text-xs font-normal text-muted-foreground">{unread} baru</span>}
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <div className="max-h-[60svh] overflow-y-auto">
+          {!data?.items.length ? (
+            <p className="px-2 py-3 text-sm text-muted-foreground">Belum ada notifikasi.</p>
+          ) : (
+            data.items.map((n) => {
+              const Icon = NOTIF_ICON[n.type] ?? Bell
+              const to = notifTarget(n)
+              return (
+                <DropdownMenuItem
+                  key={n.id}
+                  className={cn('items-start gap-2.5 py-2', !n.read && 'bg-accent/50')}
+                  onSelect={() => to && navigate(to)}
+                >
+                  <Icon className={cn('mt-0.5 size-4 shrink-0', NOTIF_WARN.has(n.type) ? 'text-warn-fg' : 'text-muted-foreground')} aria-hidden />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="text-[13px] leading-snug font-medium">{n.title}</span>
+                    {n.body && <span className="line-clamp-2 text-xs text-muted-foreground">{n.body}</span>}
+                  </span>
+                  <span className="shrink-0 text-[11px] text-muted-foreground">{formatListTime(n.created_at)}</span>
+                </DropdownMenuItem>
+              )
+            })
+          )}
+        </div>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 export function AppShell() {
   const socketOk = useRealtime()
   const queues = useQueues()
@@ -186,18 +266,7 @@ export function AppShell() {
         >
           <h1 className="mr-auto text-xl font-bold md:text-[22px]">{title}</h1>
           <StatusPills socketOk={socketOk} />
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon-lg" className="rounded-full bg-card" aria-label="Notifikasi">
-                <Bell />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-64">
-              <DropdownMenuLabel>Notifikasi</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <p className="px-2 py-3 text-sm text-muted-foreground">Belum ada notifikasi.</p>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <NotificationBell />
           <UserMenu />
         </header>
 

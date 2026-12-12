@@ -3,7 +3,7 @@
 Agen AI customer service WhatsApp untuk bisnis sendiri (Baileys v7, Node.js).
 Spesifikasi lengkap dan urutan fase ada di [CLAUDE.md](CLAUDE.md).
 
-**Status: Fase 4 (Belajar).**
+**Status: Fase 5 (mode Persetujuan + Telegram).**
 - Fase 1: koneksi WhatsApp (QR atau pairing code), reconnect otomatis, ping → pong, pemisahan
   pesan `fromMe` dari HP vs dari bot, log pesan mentah kontak baru, `/health`, Dockerfile.
 - Fase 2: dashboard **React + Vite + TypeScript + Tailwind + shadcn/ui** di `web/`, mengikuti kanvas
@@ -18,6 +18,13 @@ Spesifikasi lengkap dan urutan fase ada di [CLAUDE.md](CLAUDE.md).
   (potongan yang ditemukan + draf JSON agen). **Provider AI** (Claude, OpenAI, custom kompatibel
   OpenAI) diatur dari Pengaturan dengan rantai cadangan, circuit breaker, tes koneksi, dan API key
   tersamar.
+- Fase 4: **belajar gaya chat**: contoh dari balasan CS (dashboard dan HP), import file ekspor chat
+  WhatsApp (.txt/.zip), panduan gaya buatan AI dengan riwayat versi, mode **Belajar** dengan draf
+  bayangan + skor, dan halaman **Kesiapan Agen**.
+- Fase 5: **mode Persetujuan**: setiap pesan pelanggan dibuatkan draf yang tampil di percakapan
+  (Kirim / Edit lalu kirim / Tolak) dan antrian "Draf menunggu". Status kedaluwarsa dan didahului,
+  handover otomatis jika semua provider AI gagal. **Notifikasi Telegram** (draf baru, pengingat,
+  handover, AI gagal/pulih, WA terputus, saran naik level) dan lonceng notifikasi di dashboard.
 
 ## Jalankan lokal
 
@@ -78,6 +85,31 @@ npm test
    Isi juga `ADMIN_PASSWORD` dan `SESSION_SECRET` (string acak panjang).
 4. **Domains**: arahkan domain ke port `3000` (HTTPS otomatis). Cek `https://domain-anda/health`.
 5. Deploy, buka domain, masuk dengan `ADMIN_PASSWORD`, lalu hubungkan WhatsApp dari halaman **Pengaturan**.
+
+## Checklist uji Fase 5
+
+- [ ] Pastikan env `PUBLIC_URL` berisi domain dashboard (mis. `https://bot.domainanda.com`) supaya
+      notifikasi Telegram punya link ke chat.
+- [ ] **Pengaturan → Notifikasi Telegram**: tempel bot token dari @BotFather. Kirim `/start` ke bot
+      dari akun Telegram Anda, klik **Deteksi chat ID**, lalu klik chat yang muncul. Klik **Kirim tes**
+      (pesan tes masuk ke Telegram), lalu **Simpan**. Status berubah "Terhubung" dan token tampil tersamar.
+- [ ] **Pengaturan → Mode agen & belajar**: pilih **Persetujuan**. (Tanpa provider AI, pilihan ini
+      ditolak dengan pesan yang jelas.)
+- [ ] Dari nomor lain, kirim pertanyaan ke WA bisnis. Dalam beberapa detik: chat berlabel "Draf
+      menunggu", kartu draf oranye tampil di percakapan, lonceng dashboard bertambah, dan Telegram
+      menerima draf + link chat. **Belum ada apa pun yang terkirim ke pelanggan.**
+- [ ] Klik **Kirim**: balasan sampai di WA pelanggan, bubble berlabel "Agen · disetujui Admin".
+- [ ] Pertanyaan berikutnya: **Edit lalu kirim**, ubah teksnya, kirim. Bubble berlabel "Agen · diedit
+      Admin", dan teks editan muncul di **Knowledge → Contoh**.
+- [ ] Pertanyaan berikutnya: **Tolak** (isi alasan). Tidak ada yang terkirim; draf tercatat "Ditolak".
+- [ ] Kirim dua pesan berturut-turut dari pelanggan sebelum memproses draf: draf pertama jadi
+      "Kedaluwarsa", draf baru dibuat.
+- [ ] Saat draf menunggu, balas langsung dari HP bisnis: kartu draf hilang, draf tercatat "Didahului",
+      dan balasan HP jadi contoh.
+- [ ] Biarkan satu draf menunggu lebih dari 10 menit: Telegram menerima **pengingat** (maksimal 3 kali,
+      tiap 10 menit). Draf tetap menunggu tanpa batas waktu.
+- [ ] **Agen → Draf terakhir → tab Persetujuan**: semua draf dengan statusnya. Kotak "Tingkat
+      disetujui tanpa edit" mulai terisi.
 
 ## Checklist uji Fase 3
 
@@ -150,7 +182,20 @@ npm test
   draf lama jadi "Kedaluwarsa" dan draf baru dibuat. Tanpa balasan CS dalam 48 jam → kedaluwarsa.
 - Di mode Belajar, jika semua provider AI gagal saat membuat draf bayangan, draf ditandai "Gagal"
   dan dicatat di log saja. Tidak ada handover karena semua chat memang sudah dijawab manusia.
-- Mode Persetujuan dan Otomatis belum bisa dipilih (dibangun di Fase 5 dan 6). Saran naik level
-  tampil di halaman Agen, tetapi tidak pernah mengubah mode secara otomatis.
+- Mode Persetujuan bisa dipilih admin kapan saja (butuh minimal satu provider AI). Mode Otomatis
+  dibangun di Fase 6. Saran naik level tampil di halaman Agen dan dikirim ke Telegram sekali per
+  kejadian, tetapi tidak pernah mengubah mode secara otomatis.
+- Draf persetujuan **tidak punya batas waktu**: tidak dikirim otomatis dan tidak ada pesan penahan.
+  Pesan baru dari pelanggan membuat draf lama "Kedaluwarsa"; balasan dari HP membuatnya "Didahului".
+- Saat admin klik Kirim, draf dikunci (status "mengirim") supaya tidak terkirim dua kali. Jika WA
+  gagal mengirim, draf kembali "menunggu" dengan pesan error dan bisa dicoba lagi.
+- Jika semua provider AI gagal saat membuat draf persetujuan, tidak ada yang dikirim ke pelanggan:
+  kontak dialihkan ke CS manusia, lalu notifikasi dashboard + Telegram dikirim.
+- Notifikasi Telegram memakai Bot API `sendMessage` (HTML, teks di-escape). Gagal kirim hanya dicatat
+  di log. Pengingat draf dicek tiap menit dan hanya dikirim ke Telegram. WA terputus baru
+  dinotifikasikan setelah 60 detik tidak tersambung (reconnect singkat tidak memicu notifikasi);
+  logout langsung dinotifikasikan.
+- "Deteksi chat ID" memakai `getUpdates`. Ini tidak jalan jika bot sedang memakai webhook di aplikasi
+  lain; hapus webhook-nya dulu atau isi chat ID manual.
 - "Kecualikan dari bahan belajar" menyembunyikan contoh lama kontak itu dari pencarian dan daftar,
   tanpa menghapusnya.

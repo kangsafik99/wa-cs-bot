@@ -13,6 +13,8 @@ import { attachSocket } from './socket.js'
 import { wa } from './wa/client.js'
 import { attachRouter } from './core/router.js'
 import { startAgent, stopAgent } from './core/agent/modes.js'
+import { readinessStats } from './core/agent/scoring.js'
+import { startNotifier, stopNotifier, setReadinessSource } from './notify/index.js'
 
 async function main() {
   await fs.mkdir(config.dataDir, { recursive: true })
@@ -54,6 +56,8 @@ async function main() {
 
   attachRouter(wa)
   startAgent()
+  setReadinessSource(readinessStats)
+  startNotifier({ wa })
   await wa.start()
 
   // Shutdown rapi: tutup socket WA tanpa logout, server HTTP, lalu DB.
@@ -63,6 +67,7 @@ async function main() {
     shuttingDown = true
     logger.info({ signal }, 'mematikan aplikasi...')
     stopAgent()
+    stopNotifier()
     const force = setTimeout(() => process.exit(1), 10_000)
     force.unref()
     try {

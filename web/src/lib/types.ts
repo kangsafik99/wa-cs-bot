@@ -21,6 +21,7 @@ export interface Contact {
   waiting_since: number | null
   unread: number
   exclude_learning: number
+  pending_draft?: number
 }
 
 export type Sender = 'customer' | 'bot' | 'human_dashboard' | 'human_phone'
@@ -35,12 +36,65 @@ export interface Message {
   text: string
   ts: number
   status: 'pending' | 'sent' | 'failed' | null
+  draft_id?: number | null
+  draft_status?: DraftStatus | null
 }
 
 export interface ChatDetail {
   contact: Contact
   messageCount: number
   messages: Message[]
+  draft: ApprovalDraft | null
+}
+
+/** Draf persetujuan yang menunggu admin (Kirim / Edit lalu kirim / Tolak). */
+export interface ApprovalDraft {
+  id: number
+  contact_id: number
+  kind: 'approval'
+  status: DraftStatus
+  question: string
+  reply: string | null
+  final_reply: string | null
+  confidence: number | null
+  grounded: boolean | null
+  needs_human: boolean | null
+  sentiment: 'positif' | 'netral' | 'negatif' | null
+  topics: string[]
+  reason: string
+  sources: { chunkId: number; sourceTitle: string; score: number }[]
+  provider: string | null
+  model: string | null
+  error: string | null
+  guard_reason: string | null
+  telegram_at: number | null
+  reminders: number
+  created_at: number
+}
+
+export interface AppNotification {
+  id: number
+  type: string
+  title: string
+  body: string | null
+  contact_id: number | null
+  draft_id: number | null
+  read: number
+  created_at: number
+  contact_name: string | null
+  contact_phone: string | null
+}
+
+export type TelegramType = 'draft' | 'reminder' | 'handover' | 'ai_failed' | 'ai_provider' | 'wa' | 'level' | 'hot_lead'
+
+export interface TelegramSettings {
+  enabled: boolean
+  chatIds: string[]
+  types: Record<TelegramType, boolean>
+  reminder: { afterMin: number; everyMin: number; max: number }
+  hasToken: boolean
+  tokenMasked: string
+  configured: boolean
 }
 
 export type QueueKey =
@@ -60,6 +114,7 @@ export interface Overview {
   wa: WaStatus
   agentMode: AgentMode
   ai: AiHealth
+  pendingDrafts: number
 }
 
 // ---------- AI ----------
@@ -309,7 +364,9 @@ export interface ReadinessThresholds {
   approvalWindow: number
 }
 
-export type DraftStatus = 'membuat' | 'menunggu' | 'dinilai' | 'kedaluwarsa' | 'gagal'
+export type DraftStatus =
+  | 'membuat' | 'menunggu' | 'dinilai' | 'kedaluwarsa' | 'gagal'
+  | 'mengirim' | 'disetujui' | 'diedit' | 'ditolak' | 'didahului'
 
 export interface ShadowDraft {
   id: number
@@ -333,6 +390,10 @@ export interface ShadowDraft {
   confidence: number | null
   grounded: boolean | null
   needs_human: boolean | null
+  kind?: 'shadow' | 'approval'
+  final_reply?: string | null
+  reject_reason?: string | null
+  decided_at?: number | null
 }
 
 export interface ModeLogEntry {
@@ -349,9 +410,19 @@ export interface Readiness {
   learning: LearningSettings
   examples: ExampleStats
   shadow: { count: number; avg: number | null; avgContent: number | null; avgStyle: number | null; statusCounts: Partial<Record<DraftStatus, number>> }
-  approval: { rate: number | null; window: number }
+  approval: {
+    rate: number | null
+    window: number
+    count: number
+    approved: number
+    edited: number
+    rejected: number
+    pending: number
+    statusCounts: Partial<Record<DraftStatus, number>>
+  }
   thumbs: { downRate: number | null }
   belajar: { examplesOk: boolean; shadowOk: boolean; ready: boolean }
+  persetujuan: { approvalOk: boolean; ready: boolean }
   suggestion: { to: AgentMode; available: boolean } | null
   modeLog: ModeLogEntry[]
 }

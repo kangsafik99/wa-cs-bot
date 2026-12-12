@@ -21,8 +21,13 @@ export function setSetting(key, value) {
 }
 
 // ---------- kontak ----------
+// Kontak + penanda draf persetujuan yang menunggu (badge "Draf menunggu").
+const CONTACT_SELECT = `SELECT contacts.*,
+  EXISTS (SELECT 1 FROM drafts d WHERE d.contact_id = contacts.id AND d.kind = 'approval' AND d.status IN ('menunggu','mengirim')) AS pending_draft
+  FROM contacts`
+
 export function getContact(id) {
-  return getDb().prepare('SELECT * FROM contacts WHERE id = ?').get(id) || null
+  return getDb().prepare(`${CONTACT_SELECT} WHERE id = ?`).get(id) || null
 }
 
 /**
@@ -44,6 +49,8 @@ export function upsertContact(identity, { name } = {}) {
     if (byLid && byPn && byLid.id !== byPn.id) {
       const [keep, drop] = byLid.id < byPn.id ? [byLid, byPn] : [byPn, byLid]
       db.prepare('UPDATE OR IGNORE messages SET contact_id = ? WHERE contact_id = ?').run(keep.id, drop.id)
+      db.prepare('UPDATE drafts SET contact_id = ? WHERE contact_id = ?').run(keep.id, drop.id)
+      db.prepare('UPDATE examples SET contact_id = ? WHERE contact_id = ?').run(keep.id, drop.id)
       db.prepare('DELETE FROM contacts WHERE id = ?').run(drop.id)
       db.prepare(
         `UPDATE contacts SET
@@ -78,11 +85,11 @@ export function upsertContact(identity, { name } = {}) {
   })()
 }
 
-// Filter antrian & label inbox. Draf/hot lead/closing baru terisi di fase berikutnya.
+// Filter antrian & label inbox. Hot lead/closing baru terisi di fase berikutnya.
 export const QUEUE_FILTERS = {
   semua: '1',
   perlu_dibalas: `last_direction = 'in'`,
-  draf: '0',
+  draf: `EXISTS (SELECT 1 FROM drafts d WHERE d.contact_id = contacts.id AND d.kind = 'approval' AND d.status IN ('menunggu','mengirim'))`,
   human: `status = 'human'`,
   agent: `status = 'agent'`,
   selesai: `last_direction = 'out'`,
@@ -105,7 +112,7 @@ export function listChats({ search = '', queue = 'semua', sort = 'terbaru', limi
       : `COALESCE(last_message_at, first_seen_at) DESC`
   return getDb()
     .prepare(
-      `SELECT * FROM contacts
+      `${CONTACT_SELECT}
        WHERE (${where}) AND (? = '%%' OR name LIKE ? OR phone LIKE ? OR last_message LIKE ?)
        ORDER BY ${order}
        LIMIT ?`
@@ -147,8 +154,8 @@ export function insertMessage(m) {
   return db.transaction(() => {
     const info = db
       .prepare(
-        `INSERT OR IGNORE INTO messages(contact_id, wa_id, direction, sender, type, text, ts, status, raw, created_at)
-         VALUES(@contactId, @waId, @direction, @sender, @type, @text, @ts, @status, @raw, @createdAt)`
+        `INSERT OR IGNORE INTO messages(contact_id, wa_id, direction, sender, type, text, ts, status, raw, draft_id, created_at)
+         VALUES(@contactId, @waId, @direction, @sender, @type, @text, @ts, @status, @raw, @draftId, @createdAt)`
       )
       .run({
         contactId: m.contactId,
@@ -160,6 +167,7 @@ export function insertMessage(m) {
         ts: m.ts ?? now(),
         status: m.status ?? null,
         raw: m.raw ?? null,
+        draftId: m.draftId ?? null,
         createdAt: now()
       })
     if (info.changes === 0) return null
@@ -182,7 +190,7 @@ export function insertMessage(m) {
                        WHEN @human = 1 AND @ts >= COALESCE(last_message_at, 0) THEN 0 ELSE unread END
        WHERE id = @id`
     ).run({ ts, preview, dir: m.direction, inbound, human: m.sender?.startsWith('human_') ? 1 : 0, id: m.contactId })
-    return db.prepare('SELECT * FROM messages WHERE id = ?').get(info.lastInsertRowid)
+    return getMessage(info.lastInsertRowid)
   })()
 }
 
@@ -201,11 +209,18 @@ export function findOutgoingSender(waId) {
   return row?.sender || null
 }
 
+// Pesan + status draf asalnya (untuk label "Agen · disetujui/diedit Admin").
+const MESSAGE_SELECT = `SELECT m.*, d.status AS draft_status FROM messages m LEFT JOIN drafts d ON d.id = m.draft_id`
+
+export function getMessage(id) {
+  return getDb().prepare(`${MESSAGE_SELECT} WHERE m.id = ?`).get(id)
+}
+
 export function listMessages(contactId, { before = null, limit = 50 } = {}) {
   const rows = getDb()
     .prepare(
-      `SELECT * FROM messages WHERE contact_id = ? AND (? IS NULL OR id < ?)
-       ORDER BY id DESC LIMIT ?`
+      `${MESSAGE_SELECT} WHERE m.contact_id = ? AND (? IS NULL OR m.id < ?)
+       ORDER BY m.id DESC LIMIT ?`
     )
     .all(contactId, before, before, limit)
   return rows.reverse()

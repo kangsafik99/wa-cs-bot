@@ -107,7 +107,8 @@ learningRouter.get('/readiness', asyncRoute(async (req, res) => res.json(readine
 
 learningRouter.get('/drafts', asyncRoute(async (req, res) => {
   const contactId = req.query.contactId ? Number(req.query.contactId) : null
-  res.json(listDrafts({ kind: 'shadow', limit: Number(req.query.limit) || 20, contactId }))
+  const kind = req.query.kind === 'approval' ? 'approval' : 'shadow'
+  res.json(listDrafts({ kind, limit: Number(req.query.limit) || 20, contactId }))
 }))
 
 // ---------- pengaturan & mode ----------

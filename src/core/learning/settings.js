@@ -5,10 +5,11 @@
 import { getDb } from '../../db/index.js'
 import { getSetting, setSetting } from '../../db/repo.js'
 import { bus } from '../../events.js'
+import { hasActiveProvider } from '../ai/index.js'
 
 export const MODES = ['belajar', 'persetujuan', 'otomatis']
-// Mode yang logikanya sudah dibangun. Persetujuan (fase 5) dan Otomatis (fase 6) menyusul.
-export const AVAILABLE_MODES = ['belajar']
+// Mode yang logikanya sudah dibangun. Otomatis menyusul di fase 6.
+export const AVAILABLE_MODES = ['belajar', 'persetujuan']
 
 const DEFAULT_LEARNING = { shadowEnabled: true, sampleRate: 1, maxGapHours: 12 }
 const DEFAULT_READINESS = {
@@ -77,6 +78,10 @@ export function setAgentMode(mode, actor = 'admin') {
   }
   const from = getAgentMode()
   if (from === mode) return { mode, changed: false }
+  // Mode yang membuat draf untuk dikirim butuh provider AI. Turun ke Belajar selalu boleh.
+  if (mode !== 'belajar' && !hasActiveProvider()) {
+    throw Object.assign(new Error('Atur minimal satu provider AI dulu (Pengaturan → Provider AI)'), { status: 409 })
+  }
   setSetting('agent_mode', mode)
   logMode(from, mode, actor)
   bus.emit('agent:mode', { mode })

@@ -2,7 +2,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from './api'
 import type {
-  AiSettings, BusinessIdentity, ChatDetail, Contact, Example, ExampleFilter, ExampleStats, KnowledgeChunk, KnowledgeSource,
+  AiSettings, AppNotification, BusinessIdentity, TelegramSettings, TelegramType, ChatDetail, Contact, Example, ExampleFilter, ExampleStats, KnowledgeChunk, KnowledgeSource,
   KnowledgeStats, LearningConfig, Overview, QueueCounts, QueueKey, Readiness, ShadowDraft, Stats, StyleInfo, WaInfo,
 } from './types'
 
@@ -21,7 +21,9 @@ export const qk = {
   examples: (filter: string, search: string, page: number) => ['learning', 'examples', filter, search, page] as const,
   style: ['learning', 'style'] as const,
   readiness: ['learning', 'readiness'] as const,
-  drafts: (contactId: number | null) => ['learning', 'drafts', contactId] as const,
+  drafts: (contactId: number | null, kind: 'shadow' | 'approval' = 'shadow') => ['learning', 'drafts', kind, contactId] as const,
+  notifications: ['notifications'] as const,
+  telegram: ['telegram'] as const,
   learningConfig: ['learning', 'config'] as const,
 }
 
@@ -87,10 +89,19 @@ export const useStyle = () => useQuery({ queryKey: qk.style, queryFn: () => api<
 
 export const useReadiness = () => useQuery({ queryKey: qk.readiness, queryFn: () => api<Readiness>('/learning/readiness') })
 
-export const useDrafts = (contactId: number | null = null, limit = 20) =>
+export const useDrafts = (contactId: number | null = null, limit = 20, kind: 'shadow' | 'approval' = 'shadow') =>
   useQuery({
-    queryKey: qk.drafts(contactId),
-    queryFn: () => api<ShadowDraft[]>(`/learning/drafts?limit=${limit}${contactId ? `&contactId=${contactId}` : ''}`),
+    queryKey: qk.drafts(contactId, kind),
+    queryFn: () => api<ShadowDraft[]>(`/learning/drafts?kind=${kind}&limit=${limit}${contactId ? `&contactId=${contactId}` : ''}`),
+  })
+
+export const useNotifications = () =>
+  useQuery({ queryKey: qk.notifications, queryFn: () => api<{ items: AppNotification[]; unread: number }>('/notifications') })
+
+export const useTelegram = () =>
+  useQuery({
+    queryKey: qk.telegram,
+    queryFn: () => api<{ settings: TelegramSettings; types: Record<TelegramType, string> }>('/telegram/settings'),
   })
 
 export const useLearningConfig = () => useQuery({ queryKey: qk.learningConfig, queryFn: () => api<LearningConfig>('/learning/settings') })

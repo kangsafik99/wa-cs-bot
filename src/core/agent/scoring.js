@@ -5,7 +5,8 @@ import { logger } from '../../logger.js'
 import { generate } from '../ai/index.js'
 import { embed, embeddingInfo, cosine } from '../ai/embeddings.js'
 import { exampleStats } from '../learning/examples.js'
-import { getReadinessThresholds, getAgentMode, getModeLog, getLearningSettings } from '../learning/settings.js'
+import { getReadinessThresholds, getAgentMode, getModeLog, getLearningSettings, AVAILABLE_MODES } from '../learning/settings.js'
+import { approvalStats, pendingApprovalCount } from './approval.js'
 
 const log = logger.child({ mod: 'scoring' })
 const now = () => Math.floor(Date.now() / 1000)
@@ -186,23 +187,32 @@ export function readinessStats() {
   const counts = Object.fromEntries(
     db.prepare(`SELECT status, COUNT(*) n FROM drafts WHERE kind = 'shadow' GROUP BY status`).all().map((r) => [r.status, r.n])
   )
+  const approvalCounts = Object.fromEntries(
+    db.prepare(`SELECT status, COUNT(*) n FROM drafts WHERE kind = 'approval' GROUP BY status`).all().map((r) => [r.status, r.n])
+  )
   const examplesOk = examples.total >= t.minExamples
   const shadowOk = shadow.count >= t.shadowWindow && shadow.avg !== null && shadow.avg >= t.minShadowScore
+  const approval = approvalStats(t.approvalWindow)
+  const approvalOk = approval.count >= t.approvalWindow && approval.rate !== null && approval.rate >= t.minApprovalRate
+  let suggestion = null
+  if (mode === 'belajar' && examplesOk && shadowOk) suggestion = { to: 'persetujuan', available: AVAILABLE_MODES.includes('persetujuan') }
+  if (mode === 'persetujuan' && approvalOk) suggestion = { to: 'otomatis', available: AVAILABLE_MODES.includes('otomatis') }
   return {
     mode,
     thresholds: t,
     learning: getLearningSettings(),
     examples,
     shadow: { ...shadow, statusCounts: counts },
-    // Diisi di fase 5 (Persetujuan) dan fase 6 (Otomatis).
-    approval: { rate: null, window: t.approvalWindow },
+    approval: { ...approval, pending: pendingApprovalCount(), statusCounts: approvalCounts },
+    // Diisi di fase 6 (Otomatis).
     thumbs: { downRate: null },
     belajar: {
       examplesOk,
       shadowOk,
       ready: examplesOk && shadowOk
     },
-    suggestion: mode === 'belajar' && examplesOk && shadowOk ? { to: 'persetujuan', available: false } : null,
+    persetujuan: { approvalOk, ready: approvalOk },
+    suggestion,
     modeLog: getModeLog(10)
   }
 }
@@ -211,7 +221,7 @@ export function listDrafts({ kind = 'shadow', limit = 20, contactId = null } = {
   return getDb()
     .prepare(
       `SELECT d.id, d.contact_id, d.kind, d.mode, d.status, d.question, d.reply, d.data, d.provider, d.model, d.error,
-              d.human_reply, d.score_content, d.score_style, d.score_cosine, d.score, d.score_notes, d.created_at, d.scored_at,
+              d.human_reply, d.final_reply, d.reject_reason, d.decided_at, d.score_content, d.score_style, d.score_cosine, d.score, d.score_notes, d.created_at, d.scored_at,
               c.name AS contact_name, c.phone AS contact_phone
        FROM drafts d JOIN contacts c ON c.id = d.contact_id
        WHERE d.kind = ? AND (? IS NULL OR d.contact_id = ?)

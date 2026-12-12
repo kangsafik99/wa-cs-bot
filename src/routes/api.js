@@ -13,6 +13,9 @@ import { learningRouter } from './learning.js'
 import { setContactExcluded } from '../core/learning/examples.js'
 import { getAgentMode } from '../core/learning/settings.js'
 import { getHealth } from '../core/ai/index.js'
+import { getPendingDraft, approveDraft, rejectDraft, pendingApprovalCount } from '../core/agent/approval.js'
+import { telegramRouter } from './telegram.js'
+import { listNotifications, markNotificationsRead } from '../notify/index.js'
 
 /** Status WA untuk dashboard, QR sudah dalam bentuk gambar (data URL). */
 export async function waStatusForClient() {
@@ -31,6 +34,7 @@ export const apiRouter = Router()
 apiRouter.use('/knowledge', knowledgeRouter)
 apiRouter.use('/ai', aiRouter)
 apiRouter.use('/learning', learningRouter)
+apiRouter.use('/telegram', telegramRouter)
 
 // ---------- koneksi WhatsApp ----------
 apiRouter.get('/wa/status', asyncRoute(async (req, res) => res.json(await waStatusForClient())))
@@ -75,7 +79,36 @@ apiRouter.get('/chats/:id', asyncRoute(async (req, res) => {
   const contact = getContact(Number(req.params.id))
   if (!contact) return res.status(404).json({ error: 'Kontak tidak ditemukan' })
   const before = req.query.before ? Number(req.query.before) : null
-  res.json({ contact, messageCount: countMessages(contact.id), messages: listMessages(contact.id, { before, limit: Math.min(200, Number(req.query.limit) || 50) }) })
+  res.json({
+    contact,
+    messageCount: countMessages(contact.id),
+    messages: listMessages(contact.id, { before, limit: Math.min(200, Number(req.query.limit) || 50) }),
+    draft: getPendingDraft(contact.id)
+  })
+}))
+
+// ---------- antrian persetujuan ----------
+// Kirim (apa adanya) atau Edit lalu kirim: body { text? }. Jeda acak + "mengetik" seperti balasan agen.
+apiRouter.post('/drafts/:id/send', asyncRoute(async (req, res) => {
+  if (wa.status !== 'open') return res.status(409).json({ error: 'WhatsApp belum terhubung' })
+  const text = req.body?.text === undefined ? undefined : String(req.body.text)
+  const result = await approveDraft(Number(req.params.id), {
+    text,
+    actor: 'admin',
+    send: (contact, body, draftId) => sendText(wa.sock, contact, body, { sender: 'bot', draftId })
+  })
+  res.json(result)
+}))
+
+apiRouter.post('/drafts/:id/reject', asyncRoute(async (req, res) => {
+  res.json({ draft: rejectDraft(Number(req.params.id), { reason: String(req.body?.reason || ''), actor: 'admin' }) })
+}))
+
+// ---------- notifikasi dashboard ----------
+apiRouter.get('/notifications', asyncRoute(async (req, res) => res.json(listNotifications(Number(req.query.limit) || 30))))
+apiRouter.post('/notifications/read', asyncRoute(async (req, res) => {
+  markNotificationsRead()
+  res.json({ ok: true })
 }))
 
 apiRouter.post('/chats/:id/read', asyncRoute(async (req, res) => {
@@ -119,7 +152,8 @@ apiRouter.get('/overview', asyncRoute(async (req, res) => {
   res.json({
     wa: wa.getStatus().status,
     agentMode: getAgentMode(),
-    ai: getHealth()
+    ai: getHealth(),
+    pendingDrafts: pendingApprovalCount()
   })
 }))
 

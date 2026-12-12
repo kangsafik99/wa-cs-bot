@@ -1,14 +1,20 @@
-// Halaman Kesiapan Agen (sesuai kanvas): tahap mode, saran naik level, statistik, draf bayangan, riwayat mode.
+// Halaman Kesiapan Agen (sesuai kanvas): tahap mode, saran naik level, statistik, draf, riwayat mode.
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { useQueryClient } from '@tanstack/react-query'
 import { ArrowUp, Info } from 'lucide-react'
+import { toast } from 'sonner'
 import { cn } from 'cn'
-import { useDrafts, useOverview, useReadiness } from '@/lib/queries'
+import { api } from '@/lib/api'
+import { qk, useDrafts, useOverview, useReadiness } from '@/lib/queries'
 import { displayName, formatListTime, MODE_LABEL } from '@/lib/format'
 import type { AgentMode, DraftStatus, Readiness, ShadowDraft } from '@/lib/types'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Card, Page } from '@/components/layout/Placeholder'
 
 const num1 = (n: number) => n.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -17,7 +23,7 @@ const fmtDateTime = (ts: number) => new Date(ts * 1000).toLocaleString('id-ID', 
 
 const STAGES: { mode: AgentMode; title: string; desc: string; phase?: string }[] = [
   { mode: 'belajar', title: '1 · Belajar', desc: 'Manusia menjawab semua chat, agen diam-diam membuat draf bayangan yang dinilai.' },
-  { mode: 'persetujuan', title: '2 · Persetujuan', desc: 'Setiap draf menunggu Kirim, Edit, atau Tolak dari admin.', phase: 'fase 5' },
+  { mode: 'persetujuan', title: '2 · Persetujuan', desc: 'Setiap draf menunggu Kirim, Edit, atau Tolak dari admin.' },
   { mode: 'otomatis', title: '3 · Otomatis', desc: 'Agen membalas sendiri, kecuali kena aturan pengecualian.', phase: 'fase 6' },
 ]
 
@@ -43,7 +49,7 @@ export function ReadinessPage() {
     <Page>
       {aiConfigured === false && (
         <Notice>
-          Draf bayangan butuh provider AI. Tambahkan API key di{' '}
+          {data.mode === 'persetujuan' ? 'Mode Persetujuan butuh provider AI untuk membuat draf.' : 'Draf bayangan butuh provider AI.'} Tambahkan API key di{' '}
           <Link to="/pengaturan#provider-ai" className="font-semibold underline">
             Pengaturan → Provider AI
           </Link>
@@ -62,7 +68,7 @@ export function ReadinessPage() {
       <StagesCard data={data} />
       <StatTiles data={data} />
       <div className="flex flex-wrap items-start gap-4">
-        <DraftsCard />
+        <DraftsCard mode={data.mode} />
         <ModeLogCard data={data} />
       </div>
     </Page>
@@ -104,40 +110,106 @@ function StagesCard({ data }: { data: Readiness }) {
         ))}
       </div>
 
-      {data.mode === 'belajar' &&
-        (data.suggestion ? (
-          <div className="flex flex-wrap items-center gap-3.5 rounded-xl bg-[#F4F3FE] px-4 py-3.5">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-primary text-white">
-              <ArrowUp className="size-[18px]" aria-hidden />
-            </div>
-            <div className="min-w-0 flex-[1_1_280px]">
-              <div className="text-sm font-bold">Agen siap naik ke mode Persetujuan</div>
-              <div className="mt-0.5 text-[13px] text-[#3A3A47]">
-                {ex} contoh terkumpul dan rata-rata skor draf bayangan {num1(sh.avg ?? 0)} pada {sh.count} draf terakhir. Ambang kamu {t.minExamples} contoh dan skor {num1(t.minShadowScore)}.
-              </div>
-            </div>
-            <Button disabled title="Mode Persetujuan dibangun di fase 5">
-              Naikkan ke Persetujuan
-            </Button>
-            <span className="w-full text-xs text-muted-foreground">Tombol aktif setelah mode Persetujuan selesai dibangun (fase 5). Naik level selalu diputuskan admin.</span>
+      {data.suggestion ? (
+        <SuggestionBanner data={data} />
+      ) : data.mode === 'belajar' ? (
+        <div className="flex flex-col gap-3 rounded-xl bg-background px-4 py-3.5">
+          <div className="text-sm font-semibold">Syarat naik ke mode Persetujuan</div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Progress label="Contoh terkumpul" value={ex} target={t.minExamples} text={`${ex} / ${t.minExamples}`} ok={data.belajar.examplesOk} />
+            <Progress
+              label={`Rata-rata skor bayangan (${t.shadowWindow} draf terakhir)`}
+              value={sh.count >= t.shadowWindow ? (sh.avg ?? 0) : 0}
+              target={t.minShadowScore}
+              text={sh.avg === null ? `belum ada draf dinilai` : `${num1(sh.avg)} dari ${sh.count}/${t.shadowWindow} draf · target ${num1(t.minShadowScore)}`}
+              ok={data.belajar.shadowOk}
+              partial={sh.count < t.shadowWindow ? sh.count / t.shadowWindow : undefined}
+            />
           </div>
-        ) : (
-          <div className="flex flex-col gap-3 rounded-xl bg-background px-4 py-3.5">
-            <div className="text-sm font-semibold">Syarat naik ke mode Persetujuan</div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Progress label="Contoh terkumpul" value={ex} target={t.minExamples} text={`${ex} / ${t.minExamples}`} ok={data.belajar.examplesOk} />
-              <Progress
-                label={`Rata-rata skor bayangan (${t.shadowWindow} draf terakhir)`}
-                value={sh.count >= t.shadowWindow ? (sh.avg ?? 0) : 0}
-                target={t.minShadowScore}
-                text={sh.avg === null ? `belum ada draf dinilai` : `${num1(sh.avg)} dari ${sh.count}/${t.shadowWindow} draf · target ${num1(t.minShadowScore)}`}
-                ok={data.belajar.shadowOk}
-                partial={sh.count < t.shadowWindow ? sh.count / t.shadowWindow : undefined}
-              />
-            </div>
-          </div>
-        ))}
+          <span className="text-xs text-muted-foreground">Mode Persetujuan bisa dipilih kapan saja di Pengaturan; syarat ini hanya saran.</span>
+        </div>
+      ) : data.mode === 'persetujuan' ? (
+        <div className="flex flex-col gap-3 rounded-xl bg-background px-4 py-3.5">
+          <div className="text-sm font-semibold">Syarat naik ke mode Otomatis</div>
+          <Progress
+            label={`Disetujui tanpa edit (${t.approvalWindow} draf terakhir)`}
+            value={data.approval.count >= t.approvalWindow ? (data.approval.rate ?? 0) : 0}
+            target={t.minApprovalRate}
+            text={
+              data.approval.rate === null
+                ? 'belum ada draf yang diputuskan'
+                : `${num1(data.approval.rate)}% dari ${data.approval.count}/${t.approvalWindow} draf · target ${t.minApprovalRate}%`
+            }
+            ok={data.persetujuan.approvalOk}
+            partial={data.approval.count < t.approvalWindow ? data.approval.count / t.approvalWindow : undefined}
+          />
+        </div>
+      ) : null}
     </Card>
+  )
+}
+
+function SuggestionBanner({ data }: { data: Readiness }) {
+  const qc = useQueryClient()
+  const [confirm, setConfirm] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const sug = data.suggestion!
+  const t = data.thresholds
+  const target = MODE_LABEL[sug.to]
+  const why =
+    sug.to === 'persetujuan'
+      ? `${data.examples.total} contoh terkumpul dan rata-rata skor draf bayangan ${num1(data.shadow.avg ?? 0)} pada ${data.shadow.count} draf terakhir. Ambang kamu ${t.minExamples} contoh dan skor ${num1(t.minShadowScore)}.`
+      : `${num1(data.approval.rate ?? 0)}% draf disetujui tanpa edit pada ${data.approval.count} draf terakhir. Ambang kamu ${t.minApprovalRate}%.`
+
+  async function raise() {
+    setBusy(true)
+    try {
+      await api('/learning/mode', { method: 'PUT', body: { mode: sug.to } })
+      toast.success(`Mode agen sekarang ${target}`)
+      setConfirm(false)
+      qc.invalidateQueries({ queryKey: ['learning'] })
+      qc.invalidateQueries({ queryKey: qk.overview })
+    } catch (err) {
+      toast.error((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-3.5 rounded-xl bg-[#F4F3FE] px-4 py-3.5">
+      <div className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-primary text-white">
+        <ArrowUp className="size-[18px]" aria-hidden />
+      </div>
+      <div className="min-w-0 flex-[1_1_280px]">
+        <div className="text-sm font-bold">Agen siap naik ke mode {target}</div>
+        <div className="mt-0.5 text-[13px] text-[#3A3A47]">{why}</div>
+      </div>
+      <Button disabled={!sug.available} title={sug.available ? undefined : `Mode ${target} dibangun di fase berikutnya`} onClick={() => setConfirm(true)}>
+        Naikkan ke {target}
+      </Button>
+      <span className="w-full text-xs text-muted-foreground">
+        {sug.available ? 'Naik level selalu diputuskan admin. Kamu bisa turun level kapan saja.' : `Tombol aktif setelah mode ${target} selesai dibangun (fase 6). Naik level selalu diputuskan admin.`}
+      </span>
+      <AlertDialog open={confirm} onOpenChange={(o) => !busy && setConfirm(o)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Naikkan ke mode {target}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {sug.to === 'persetujuan'
+                ? 'Setiap pesan pelanggan akan dibuatkan draf yang menunggu Kirim, Edit, atau Tolak darimu. Tidak ada yang terkirim tanpa klik admin.'
+                : 'Agen akan membalas sendiri, kecuali chat yang kena aturan pengecualian.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>Batal</AlertDialogCancel>
+            <AlertDialogAction onClick={(e) => (e.preventDefault(), raise())} disabled={busy}>
+              {busy ? 'Menyimpan…' : `Naikkan ke ${target}`}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
   )
 }
 
@@ -171,6 +243,7 @@ function Tile({ label, value, hint, children }: { label: string; value: React.Re
 function StatTiles({ data }: { data: Readiness }) {
   const sh = data.shadow
   const c = sh.statusCounts
+  const ap = data.approval
   return (
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       <Tile label="Contoh terkumpul" value={data.examples.total.toLocaleString('id-ID')} hint={`${data.examples.bySource.live} chat live · ${data.examples.bySource.import} import`} />
@@ -188,12 +261,20 @@ function StatTiles({ data }: { data: Readiness }) {
         }
         hint={sh.avg === null ? 'belum ada draf dinilai' : `isi ${num1(sh.avgContent ?? 0)} · gaya ${num1(sh.avgStyle ?? 0)} · ${sh.count} terakhir`}
       />
-      <Tile label="Disetujui tanpa edit" value="—" hint="dihitung di mode Persetujuan" />
       <Tile
-        label="Draf bayangan"
-        value={((c.dinilai ?? 0) + (c.menunggu ?? 0) + (c.kedaluwarsa ?? 0) + (c.gagal ?? 0) + (c.membuat ?? 0)).toLocaleString('id-ID')}
-        hint={`${c.dinilai ?? 0} dinilai · ${c.menunggu ?? 0} menunggu balasan · ${c.gagal ?? 0} gagal`}
+        label="Disetujui tanpa edit"
+        value={ap.rate === null ? '—' : `${num1(ap.rate)}%`}
+        hint={ap.rate === null ? 'dihitung di mode Persetujuan' : `${ap.approved} tanpa edit · ${ap.edited} diedit · ${ap.rejected} ditolak`}
       />
+      {data.mode === 'belajar' ? (
+        <Tile
+          label="Draf bayangan"
+          value={((c.dinilai ?? 0) + (c.menunggu ?? 0) + (c.kedaluwarsa ?? 0) + (c.gagal ?? 0) + (c.membuat ?? 0)).toLocaleString('id-ID')}
+          hint={`${c.dinilai ?? 0} dinilai · ${c.menunggu ?? 0} menunggu balasan · ${c.gagal ?? 0} gagal`}
+        />
+      ) : (
+        <Tile label="Draf menunggu persetujuan" value={ap.pending.toLocaleString('id-ID')} hint={<Link to="/inbox?q=draf" className="underline">Buka antrian</Link>} />
+      )}
     </div>
   )
 }
@@ -204,7 +285,13 @@ const STATUS: Record<DraftStatus, [string, string]> = {
   dinilai: ['Dinilai', 'bg-[#E8F6EE] text-[#15803D]'],
   kedaluwarsa: ['Kedaluwarsa', 'bg-[#F1F1F5] text-[#5E5E6E]'],
   gagal: ['Gagal', 'bg-[#FDECEC] text-[#B42318]'],
+  mengirim: ['Mengirim…', 'bg-accent text-accent-foreground'],
+  disetujui: ['Disetujui', 'bg-[#E8F6EE] text-[#15803D]'],
+  diedit: ['Diedit', 'bg-warn-bg text-warn-fg'],
+  ditolak: ['Ditolak', 'bg-[#FDECEC] text-[#B42318]'],
+  didahului: ['Didahului CS', 'bg-[#F1F1F5] text-[#5E5E6E]'],
 }
+const APPROVAL_STATUS: Partial<Record<DraftStatus, string>> = { menunggu: 'Menunggu admin' }
 
 function ScoreBadge({ d }: { d: ShadowDraft }) {
   if (d.status === 'dinilai' && d.score !== null) {
@@ -221,18 +308,39 @@ function ScoreBadge({ d }: { d: ShadowDraft }) {
       </span>
     )
   }
-  const [label, cls] = STATUS[d.status]
+  const [base, cls] = STATUS[d.status]
+  const label = (d.kind === 'approval' && APPROVAL_STATUS[d.status]) || base
   return <span className={cn('rounded-md px-2 py-0.5 text-xs font-semibold whitespace-nowrap', cls)}>{label}</span>
 }
 
-function DraftsCard() {
-  const { data, isLoading } = useDrafts(null, 20)
+function DraftsCard({ mode }: { mode: AgentMode }) {
+  const [kind, setKind] = useState<'shadow' | 'approval'>(mode === 'belajar' ? 'shadow' : 'approval')
+  const { data, isLoading } = useDrafts(null, 20, kind)
   const [open, setOpen] = useState<ShadowDraft | null>(null)
   return (
     <Card className="min-w-0 flex-[2_1_520px] gap-0 overflow-hidden p-0">
-      <div className="px-4 pt-4 pb-2">
-        <h2 className="text-[15px] font-semibold">Draf bayangan terakhir</h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">Tidak pernah dikirim ke pelanggan. Dibandingkan dengan balasan CS setelah CS membalas.</p>
+      <div className="flex flex-wrap items-start gap-3 px-4 pt-4 pb-2">
+        <div className="min-w-0 flex-[1_1_240px]">
+          <h2 className="text-[15px] font-semibold">{kind === 'shadow' ? 'Draf bayangan terakhir' : 'Draf persetujuan terakhir'}</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {kind === 'shadow'
+              ? 'Tidak pernah dikirim ke pelanggan. Dibandingkan dengan balasan CS setelah CS membalas.'
+              : 'Hanya terkirim setelah admin mengklik Kirim. Draf yang diedit menjadi contoh baru.'}
+          </p>
+        </div>
+        <div role="tablist" aria-label="Jenis draf" className="flex rounded-lg bg-muted p-0.5 text-xs font-medium">
+          {(['shadow', 'approval'] as const).map((k) => (
+            <button
+              key={k}
+              role="tab"
+              aria-selected={kind === k}
+              onClick={() => setKind(k)}
+              className={cn('rounded-md px-2.5 py-1.5', kind === k ? 'bg-card shadow-xs' : 'text-muted-foreground hover:text-foreground')}
+            >
+              {k === 'shadow' ? 'Bayangan' : 'Persetujuan'}
+            </button>
+          ))}
+        </div>
       </div>
       {isLoading ? (
         <div className="flex flex-col gap-2 p-4">
@@ -242,7 +350,9 @@ function DraftsCard() {
         </div>
       ) : !data?.length ? (
         <div className="m-4 rounded-xl border border-dashed p-5 text-[13px] text-muted-foreground">
-          Belum ada draf bayangan. Draf dibuat otomatis untuk setiap pesan pelanggan baru di mode Belajar.
+          {kind === 'shadow'
+            ? 'Belum ada draf bayangan. Draf dibuat otomatis untuk setiap pesan pelanggan baru di mode Belajar.'
+            : 'Belum ada draf persetujuan. Draf dibuat untuk setiap pesan pelanggan baru di mode Persetujuan.'}
         </div>
       ) : (
         <div className="overflow-x-auto">
@@ -309,7 +419,7 @@ function DraftDialog({ draft: d, onClose }: { draft: ShadowDraft | null; onClose
     <Dialog open={!!d} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-[600px]">
         <DialogHeader>
-          <DialogTitle>Draf bayangan</DialogTitle>
+          <DialogTitle>{d?.kind === 'approval' ? 'Draf persetujuan' : 'Draf bayangan'}</DialogTitle>
           <DialogDescription>
             {d && `${displayName({ id: d.contact_id, name: d.contact_name, phone: d.contact_phone })} · ${fmtDateTime(d.created_at)}`}
           </DialogDescription>
@@ -319,7 +429,7 @@ function DraftDialog({ draft: d, onClose }: { draft: ShadowDraft | null; onClose
             <Bubble who="Pelanggan" tone="in">
               {d.question}
             </Bubble>
-            <Bubble who={`Draf agen${d.provider ? ` · ${d.provider}${d.model ? ` · ${d.model}` : ''}` : ''} (tidak dikirim)`} tone="agent">
+            <Bubble who={`Draf agen${d.provider ? ` · ${d.provider}${d.model ? ` · ${d.model}` : ''}` : ''}${d.kind === 'approval' ? '' : ' (tidak dikirim)'}`} tone="agent">
               {d.reply || <span className="text-muted-foreground">{d.status === 'membuat' ? 'Sedang dibuat…' : 'Tidak ada draf.'}</span>}
             </Bubble>
             {d.reply && (
@@ -333,9 +443,33 @@ function DraftDialog({ draft: d, onClose }: { draft: ShadowDraft | null; onClose
                 {d.needs_human && <span className="rounded-md bg-warn-bg px-2 py-0.5 text-warn-fg">Perlu manusia</span>}
               </div>
             )}
-            <Bubble who="Balasan CS" tone="human">
-              {d.human_reply || <span className="text-muted-foreground">Belum dibalas.</span>}
-            </Bubble>
+            {d.kind === 'approval' ? (
+              <>
+                {d.final_reply && (d.status === 'diedit' || d.status === 'disetujui') && (
+                  <Bubble who={d.status === 'diedit' ? 'Dikirim setelah diedit admin' : 'Dikirim apa adanya'} tone="human">
+                    {d.final_reply}
+                  </Bubble>
+                )}
+                {d.status === 'didahului' && (
+                  <Bubble who="Balasan CS (mendahului draf)" tone="human">
+                    {d.human_reply || '—'}
+                  </Bubble>
+                )}
+                {d.status === 'ditolak' && (
+                  <p className="rounded-lg bg-[#FDECEC] px-3 py-2 text-xs text-[#B42318]">Ditolak{d.reject_reason ? `: ${d.reject_reason}` : ' tanpa alasan'}.</p>
+                )}
+                {d.status === 'kedaluwarsa' && <p className="text-xs text-muted-foreground">Pelanggan mengirim pesan baru sebelum draf diproses, jadi draf baru dibuat.</p>}
+                {d.status === 'menunggu' && (
+                  <Button variant="outline" asChild className="self-start">
+                    <Link to={`/inbox/${d.contact_id}`}>Buka chat untuk Kirim / Edit / Tolak</Link>
+                  </Button>
+                )}
+              </>
+            ) : (
+              <Bubble who="Balasan CS" tone="human">
+                {d.human_reply || <span className="text-muted-foreground">Belum dibalas.</span>}
+              </Bubble>
+            )}
             {d.status === 'dinilai' && d.score !== null && (
               <div className="grid grid-cols-3 gap-2 rounded-xl border p-3 text-center text-[13px]">
                 <div>

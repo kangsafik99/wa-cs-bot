@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Card } from '@/components/layout/Placeholder'
 import { useOverview } from '@/lib/queries'
 
-const MODE_PHASE: Record<AgentMode, string> = { belajar: '', persetujuan: 'fase 5', otomatis: 'fase 6' }
+const MODE_PHASE: Record<AgentMode, string> = { belajar: '', persetujuan: '', otomatis: 'fase 6' }
 
 function NumField({ id, label, hint, value, onChange, step = 1, min, max, suffix }: {
   id: string

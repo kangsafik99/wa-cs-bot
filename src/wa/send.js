@@ -35,9 +35,9 @@ const randomDelay = (min = 1000, max = 3000) => min + Math.floor(Math.random() *
  * @param {import('baileys').WASocket} sock
  * @param {object} contact baris tabel contacts
  * @param {string} text
- * @param {{typing?: boolean, sender?: 'bot'|'human_dashboard'}} [opts]
+ * @param {{typing?: boolean, sender?: 'bot'|'human_dashboard', draftId?: number}} [opts]
  */
-export async function sendText(sock, contact, text, { typing = true, sender = 'bot' } = {}) {
+export async function sendText(sock, contact, text, { typing = true, sender = 'bot', draftId = null } = {}) {
   if (!sock) throw new Error('WhatsApp belum terhubung')
   const jid = contact.reply_jid
   if (typing) {
@@ -60,7 +60,8 @@ export async function sendText(sock, contact, text, { typing = true, sender = 'b
     sender,
     type: 'conversation',
     text,
-    status: 'pending'
+    status: 'pending',
+    draftId
   })
   if (row) bus.emit('message:new', { contact: getContact(contact.id), message: row })
 
@@ -72,7 +73,7 @@ export async function sendText(sock, contact, text, { typing = true, sender = 'b
       setMessageStatus(row.id, 'sent', sent?.key?.id)
       bus.emit('message:update', { contactId: contact.id, message: { ...row, status: 'sent' } })
     }
-    return sent
+    return Object.assign(sent || {}, { messageRowId: row?.id ?? null })
   } catch (err) {
     if (row) {
       setMessageStatus(row.id, 'failed')

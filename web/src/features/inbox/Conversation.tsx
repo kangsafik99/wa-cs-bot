@@ -17,6 +17,14 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ContactAvatar } from './parts'
 import { ContactInfo } from './ContactPanel'
+import { DraftCard } from '@/features/approval/DraftCard'
+
+/** "Agen", "Agen · disetujui Admin", "Agen · diedit Admin", "Admin (dari HP)", ... */
+function senderLabel(m: Message) {
+  if (m.sender === 'bot' && m.draft_status === 'disetujui') return 'Agen · disetujui Admin'
+  if (m.sender === 'bot' && m.draft_status === 'diedit') return 'Agen · diedit Admin'
+  return SENDER_LABEL[m.sender]
+}
 
 function StatusMark({ m }: { m: Message }) {
   if (m.direction !== 'out' || m.sender === 'human_phone') return null
@@ -49,7 +57,7 @@ function Bubble({ m }: { m: Message }) {
       {m.text}
       {unsupported && <span className="text-muted-foreground italic">[{m.type || 'pesan'} tidak didukung]</span>}
       <div className={cn('mt-1 flex items-center gap-1 text-[11px] text-[#5E5E6E]', !out && 'text-muted-foreground')}>
-        {out && <span>{SENDER_LABEL[m.sender]} ·</span>}
+        {out && <span>{senderLabel(m)} ·</span>}
         <span>{formatTime(m.ts)}</span>
         <StatusMark m={m} />
         {m.status === 'failed' && <span className="text-destructive">Gagal terkirim</span>}
@@ -299,6 +307,7 @@ export function Conversation({ chatId, className }: { chatId: number; className?
       </div>
 
       <MessageList detail={chat.data} onLoadOlder={loadOlder} loadingOlder={loadingOlder} hasOlder={hasOlder} />
+      {chat.data.draft && <DraftCard key={chat.data.draft.id} draft={chat.data.draft} contactId={contact.id} />}
       <Composer contact={contact} />
 
       <Sheet open={infoOpen} onOpenChange={setInfoOpen}>

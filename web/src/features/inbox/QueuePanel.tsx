@@ -7,7 +7,7 @@ import { SectionLabel } from './parts'
 export const QUEUES: { key: QueueKey; label: string; hint?: string }[] = [
   { key: 'semua', label: 'Semua chat' },
   { key: 'perlu_dibalas', label: 'Perlu dibalas' },
-  { key: 'draf', label: 'Draf menunggu', hint: 'Aktif di mode Persetujuan (fase 5)' },
+  { key: 'draf', label: 'Draf menunggu' },
   { key: 'human', label: 'Ditangani manusia' },
   { key: 'agent', label: 'Ditangani agen' },
   { key: 'selesai', label: 'Selesai' },

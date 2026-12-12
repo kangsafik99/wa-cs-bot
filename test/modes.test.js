@@ -189,6 +189,6 @@ test('kesiapan: saran naik level muncul saat ambang tercapai (admin yang memutus
   const s = readinessStats()
   assert.equal(s.shadow.count, 5)
   assert.equal(s.belajar.ready, true)
-  assert.deepEqual(s.suggestion, { to: 'persetujuan', available: false })
+  assert.deepEqual(s.suggestion, { to: 'persetujuan', available: true })
   assert.equal(getDb().prepare(`SELECT value FROM settings WHERE key = 'agent_mode'`).get(), undefined, 'mode tidak naik otomatis')
 })

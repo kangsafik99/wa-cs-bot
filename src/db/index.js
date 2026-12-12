@@ -211,6 +211,34 @@ const MIGRATIONS = [
     actor      TEXT NOT NULL,
     created_at INTEGER NOT NULL
   );
+  `,
+  // 5: mode Persetujuan + notifikasi (fase 5)
+  //   status draf persetujuan: membuat | menunggu | mengirim | disetujui | diedit | ditolak | kedaluwarsa | didahului | gagal
+  `
+  ALTER TABLE drafts ADD COLUMN final_reply TEXT;          -- teks yang benar-benar dikirim
+  ALTER TABLE drafts ADD COLUMN reject_reason TEXT;
+  ALTER TABLE drafts ADD COLUMN decided_by TEXT;
+  ALTER TABLE drafts ADD COLUMN decided_at INTEGER;
+  ALTER TABLE drafts ADD COLUMN sent_msg_id INTEGER;
+  ALTER TABLE drafts ADD COLUMN guard_reason TEXT;         -- alasan masuk antrian (fase 6: aturan pengecualian)
+  ALTER TABLE drafts ADD COLUMN telegram_at INTEGER;       -- notifikasi Telegram pertama terkirim
+  ALTER TABLE drafts ADD COLUMN reminders INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE drafts ADD COLUMN reminded_at INTEGER;
+  CREATE INDEX idx_drafts_decided ON drafts(kind, decided_at DESC);
+
+  ALTER TABLE messages ADD COLUMN draft_id INTEGER;        -- pesan bot hasil draf yang disetujui
+
+  CREATE TABLE notifications (
+    id         INTEGER PRIMARY KEY,
+    type       TEXT NOT NULL,
+    title      TEXT NOT NULL,
+    body       TEXT,
+    contact_id INTEGER REFERENCES contacts(id) ON DELETE CASCADE,
+    draft_id   INTEGER,
+    read       INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX idx_notifications_created ON notifications(id DESC);
   `
 ]
 
