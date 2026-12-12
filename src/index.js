@@ -12,6 +12,7 @@ import { apiRouter } from './routes/api.js'
 import { attachSocket } from './socket.js'
 import { wa } from './wa/client.js'
 import { attachRouter } from './core/router.js'
+import { startAgent, stopAgent } from './core/agent/modes.js'
 
 async function main() {
   await fs.mkdir(config.dataDir, { recursive: true })
@@ -52,6 +53,7 @@ async function main() {
   server.listen(config.port, () => logger.info({ port: config.port }, 'HTTP server jalan'))
 
   attachRouter(wa)
+  startAgent()
   await wa.start()
 
   // Shutdown rapi: tutup socket WA tanpa logout, server HTTP, lalu DB.
@@ -60,6 +62,7 @@ async function main() {
     if (shuttingDown) return
     shuttingDown = true
     logger.info({ signal }, 'mematikan aplikasi...')
+    stopAgent()
     const force = setTimeout(() => process.exit(1), 10_000)
     force.unref()
     try {

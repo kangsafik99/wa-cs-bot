@@ -74,6 +74,14 @@ export function useRealtime() {
         qc.invalidateQueries({ queryKey: qk.knowledge })
       }, 300)
     })
+    // Belajar: contoh, draf bayangan, panduan gaya, atau pengaturan berubah.
+    socket.on('learning:update', () => {
+      qc.invalidateQueries({ queryKey: ['learning'] })
+    })
+    socket.on('agent:mode', ({ mode }: { mode: string }) => {
+      qc.setQueryData(qk.overview, (old: object | undefined) => (old ? { ...old, agentMode: mode } : old))
+      qc.invalidateQueries({ queryKey: ['learning'] })
+    })
     socket.on('ai:health', (health: AiHealth) => {
       qc.setQueryData(qk.overview, (old: object | undefined) => (old ? { ...old, ai: health } : old))
       qc.invalidateQueries({ queryKey: qk.aiSettings })

@@ -3,7 +3,7 @@
 Agen AI customer service WhatsApp untuk bisnis sendiri (Baileys v7, Node.js).
 Spesifikasi lengkap dan urutan fase ada di [CLAUDE.md](CLAUDE.md).
 
-**Status: Fase 3 (Knowledge base).**
+**Status: Fase 4 (Belajar).**
 - Fase 1: koneksi WhatsApp (QR atau pairing code), reconnect otomatis, ping → pong, pemisahan
   pesan `fromMe` dari HP vs dari bot, log pesan mentah kontak baru, `/health`, Dockerfile.
 - Fase 2: dashboard **React + Vite + TypeScript + Tailwind + shadcn/ui** di `web/`, mengikuti kanvas
@@ -140,3 +140,17 @@ npm test
   Temperature tidak dikirim ke Claude karena model Claude terbaru menolaknya.
 - Ambil URL menolak alamat internal (localhost/IP privat) dan membatasi ukuran halaman 8 MB.
 - File upload asli disimpan di `data/uploads/knowledge/`.
+- **History sync dimatikan** (keputusan Fase 4): bahan belajar diambil dari chat baru dan file
+  ekspor chat. Sinkronisasi awal yang dibutuhkan Baileys untuk pemetaan LID↔PN tetap berjalan.
+- Pasangan contoh: pesan pelanggan berturut-turut digabung jadi satu pertanyaan, balasan CS
+  berikutnya (bisa beberapa bubble) jadi jawaban. Balasan yang datang lebih dari N jam (default 12)
+  setelah pertanyaan dilewati. Contoh duplikat (teks sama) disimpan sekali.
+- Draf bayangan dibuat ±5 detik setelah pesan pelanggan terakhir (beberapa bubble digabung), lalu
+  dinilai ±45 detik setelah balasan CS terakhir. Jika pelanggan menulis lagi sebelum CS membalas,
+  draf lama jadi "Kedaluwarsa" dan draf baru dibuat. Tanpa balasan CS dalam 48 jam → kedaluwarsa.
+- Di mode Belajar, jika semua provider AI gagal saat membuat draf bayangan, draf ditandai "Gagal"
+  dan dicatat di log saja. Tidak ada handover karena semua chat memang sudah dijawab manusia.
+- Mode Persetujuan dan Otomatis belum bisa dipilih (dibangun di Fase 5 dan 6). Saran naik level
+  tampil di halaman Agen, tetapi tidak pernah mengubah mode secara otomatis.
+- "Kecualikan dari bahan belajar" menyembunyikan contoh lama kontak itu dari pencarian dan daftar,
+  tanpa menghapusnya.

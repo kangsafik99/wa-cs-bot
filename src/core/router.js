@@ -1,7 +1,8 @@
 // Alur pesan masuk (lihat CLAUDE.md).
-// Fase 2: simpan semua pesan ke DB + kirim realtime ke dashboard, catat pesan
-// pertama kontak baru, ping → pong. Fase berikutnya menambahkan filter,
-// ratelimit, agen, dst.
+// Fase 4: simpan pesan + realtime ke dashboard, catat pesan pertama kontak baru,
+// lalu agen (mode Belajar: draf bayangan, tidak pernah dikirim). Balasan manusia
+// (HP/dashboard) dijadikan contoh lewat event bus di core/agent/modes.js.
+// Fase berikutnya menambahkan filter, ratelimit, handover, menu, dst.
 import { BufferJSON } from 'baileys'
 import { config } from '../config.js'
 import { logger } from '../logger.js'
@@ -10,6 +11,7 @@ import { upsertContact, insertMessage, getContact } from '../db/repo.js'
 import { sendText } from '../wa/send.js'
 import { logRawFirstMessage } from '../wa/firstSeen.js'
 import { SENDER_BY_DIRECTION, messageTimestamp } from '../wa/message.js'
+import { onCustomerMessage } from './agent/modes.js'
 
 const log = logger.child({ mod: 'router' })
 
@@ -45,7 +47,7 @@ export async function handleMessage(wa, { msg, type, direction, identity, conten
   bus.emit('message:new', { contact: getContact(contact.id), message })
 
   if (direction === 'outbound_human') {
-    // Balasan yang diketik CS langsung dari HP. Fase 4: jadi bahan belajar.
+    // Balasan yang diketik CS langsung dari HP: jadi bahan belajar (lihat modes.js).
     log.info(summary, 'pesan keluar (diketik manusia di HP)')
     return
   }
@@ -74,5 +76,9 @@ export async function handleMessage(wa, { msg, type, direction, identity, conten
     } catch (err) {
       log.error({ err: err?.message }, 'gagal membalas pong')
     }
+    return
   }
+
+  // Agen: keputusan sesuai mode (fase 4: draf bayangan di mode Belajar).
+  onCustomerMessage(contact.id)
 }

@@ -15,7 +15,8 @@ export function PhaseNotice({ phase, children }: { phase: string; children: Reac
   )
 }
 
-export function Card({ title, desc, children, className, right }: {
+export function Card({ title, desc, children, className, right, id }: {
+  id?: string
   title?: string
   desc?: string
   children?: React.ReactNode
@@ -23,7 +24,7 @@ export function Card({ title, desc, children, className, right }: {
   right?: React.ReactNode
 }) {
   return (
-    <section className={cn('flex flex-col gap-3.5 rounded-2xl border bg-card p-5', className)}>
+    <section id={id} className={cn('flex scroll-mt-20 flex-col gap-3.5 rounded-2xl border bg-card p-5', className)}>
       {(title || right) && (
         <div className="flex items-start gap-2">
           <div className="mr-auto">

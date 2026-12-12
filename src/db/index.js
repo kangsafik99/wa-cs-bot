@@ -112,6 +112,105 @@ const MIGRATIONS = [
     INSERT INTO knowledge_fts(knowledge_fts, rowid, text) VALUES ('delete', old.id, old.text);
     INSERT INTO knowledge_fts(rowid, text) VALUES (new.id, new.text);
   END;
+  `,
+  // 4: belajar (fase 4): contoh, import, panduan gaya, draf, log mode
+  `
+  ALTER TABLE contacts ADD COLUMN exclude_learning INTEGER NOT NULL DEFAULT 0;
+
+  CREATE TABLE imports (
+    id             INTEGER PRIMARY KEY,
+    filename       TEXT NOT NULL,
+    business_names TEXT NOT NULL,         -- JSON array nama pengirim pihak bisnis
+    messages       INTEGER NOT NULL DEFAULT 0,
+    examples       INTEGER NOT NULL DEFAULT 0,
+    skipped        INTEGER NOT NULL DEFAULT 0,
+    created_at     INTEGER NOT NULL
+  );
+
+  CREATE TABLE examples (
+    id           INTEGER PRIMARY KEY,
+    question     TEXT NOT NULL,
+    answer       TEXT NOT NULL,
+    source       TEXT NOT NULL,            -- live | import | edit | correction
+    contact_id   INTEGER REFERENCES contacts(id) ON DELETE SET NULL,
+    import_id    INTEGER REFERENCES imports(id) ON DELETE SET NULL,
+    answer_msg_id INTEGER,                 -- (live) id pesan balasan pertama, kunci pembaruan
+    starred      INTEGER NOT NULL DEFAULT 0,
+    hash         TEXT NOT NULL,            -- deduplikasi pasangan yang sama persis
+    q_ts         INTEGER,
+    a_ts         INTEGER,
+    embedding    BLOB,
+    embed_model  TEXT,
+    created_at   INTEGER NOT NULL,
+    updated_at   INTEGER NOT NULL
+  );
+  CREATE UNIQUE INDEX idx_examples_hash ON examples(hash);
+  CREATE UNIQUE INDEX idx_examples_answer_msg ON examples(answer_msg_id) WHERE answer_msg_id IS NOT NULL;
+  CREATE INDEX idx_examples_created ON examples(created_at DESC);
+  CREATE INDEX idx_examples_contact ON examples(contact_id);
+
+  CREATE VIRTUAL TABLE examples_fts USING fts5(
+    question, answer, content='examples', content_rowid='id', tokenize='trigram remove_diacritics 1'
+  );
+  CREATE TRIGGER examples_ai AFTER INSERT ON examples BEGIN
+    INSERT INTO examples_fts(rowid, question, answer) VALUES (new.id, new.question, new.answer);
+  END;
+  CREATE TRIGGER examples_ad AFTER DELETE ON examples BEGIN
+    INSERT INTO examples_fts(examples_fts, rowid, question, answer) VALUES ('delete', old.id, old.question, old.answer);
+  END;
+  CREATE TRIGGER examples_au AFTER UPDATE OF question, answer ON examples BEGIN
+    INSERT INTO examples_fts(examples_fts, rowid, question, answer) VALUES ('delete', old.id, old.question, old.answer);
+    INSERT INTO examples_fts(rowid, question, answer) VALUES (new.id, new.question, new.answer);
+  END;
+
+  CREATE TABLE style_guides (
+    id            INTEGER PRIMARY KEY,
+    content       TEXT NOT NULL,
+    source        TEXT NOT NULL,           -- ai | manual | restore
+    example_count INTEGER NOT NULL DEFAULT 0,
+    provider      TEXT,
+    model         TEXT,
+    created_at    INTEGER NOT NULL
+  );
+
+  -- Draf agen. Fase 4: draf bayangan (kind = shadow). Fase 5+: draf persetujuan.
+  CREATE TABLE drafts (
+    id               INTEGER PRIMARY KEY,
+    contact_id       INTEGER NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,
+    kind             TEXT NOT NULL,        -- shadow | approval
+    mode             TEXT NOT NULL,
+    status           TEXT NOT NULL,        -- membuat | menunggu | dinilai | kedaluwarsa | gagal
+    trigger_msg_id   INTEGER NOT NULL,     -- pesan pelanggan terakhir yang dijawab draf
+    question         TEXT NOT NULL,
+    reply            TEXT,
+    data             TEXT,                 -- JSON draf lengkap (confidence, grounded, sources, ...)
+    chunks           TEXT,                 -- JSON potongan knowledge yang dipakai
+    example_ids      TEXT,                 -- JSON id contoh yang dipakai
+    provider         TEXT,
+    model            TEXT,
+    error            TEXT,
+    human_reply      TEXT,
+    score_content    REAL,
+    score_style      REAL,
+    score_cosine     REAL,
+    score            REAL,                 -- rata-rata isi & gaya (1–5)
+    score_notes      TEXT,
+    score_provider   TEXT,
+    created_at       INTEGER NOT NULL,
+    updated_at       INTEGER NOT NULL,
+    scored_at        INTEGER
+  );
+  CREATE INDEX idx_drafts_contact ON drafts(contact_id, id DESC);
+  CREATE INDEX idx_drafts_status ON drafts(kind, status);
+  CREATE INDEX idx_drafts_scored ON drafts(kind, scored_at DESC);
+
+  CREATE TABLE mode_log (
+    id         INTEGER PRIMARY KEY,
+    from_mode  TEXT,
+    to_mode    TEXT NOT NULL,
+    actor      TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
   `
 ]
 

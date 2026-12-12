@@ -8,6 +8,7 @@ import { logger } from '../../logger.js'
 import { chunkText, chunkFaq, estimateTokens, normalizeText } from './chunk.js'
 import { extractPdf, extractDocx, fetchUrl } from './extract.js'
 import { embed, embeddingInfo, toBlob } from '../ai/embeddings.js'
+import { embedPendingExamples, countPendingExampleEmbeddings } from '../learning/examples.js'
 
 const log = logger.child({ mod: 'knowledge' })
 const now = () => Math.floor(Date.now() / 1000)
@@ -59,7 +60,7 @@ export function knowledgeStats() {
     embedding: emb,
     // hybrid jika embedding aktif dan ada vektor dengan model yang sama
     searchMode: emb.enabled && e > 0 ? 'hybrid' : 'fts',
-    needsReindex: emb.enabled && e < total,
+    needsReindex: emb.enabled && (e < total || countPendingExampleEmbeddings() > 0),
     reindex: { ...reindexState }
   }
 }
@@ -304,6 +305,7 @@ export function rebuildIndex() {
   if (reindexState.running) return { ...reindexState }
   const db = getDb()
   db.prepare("INSERT INTO knowledge_fts(knowledge_fts) VALUES ('rebuild')").run()
+  db.prepare("INSERT INTO examples_fts(examples_fts) VALUES ('rebuild')").run()
   const info = embeddingInfo()
   if (!info.enabled) {
     // Tanpa embedding: cukup FTS5. Vektor lama dibiarkan (tidak dipakai karena model tidak cocok).
@@ -325,6 +327,21 @@ export function rebuildIndex() {
       }
       reindexState.done += part.length
       emitUpdate(null)
+    }
+    // Contoh chat juga memakai embedding yang sama.
+    if (!reindexState.error) {
+      const base = reindexState.done
+      try {
+        await embedPendingExamples({
+          onProgress: (done, total) => {
+            reindexState.total = rows.length + total
+            reindexState.done = base + done
+            emitUpdate(null)
+          }
+        })
+      } catch (err) {
+        reindexState.error = `Embedding contoh gagal: ${err.message}`
+      }
     }
     reindexState.running = false
     reindexState.finishedAt = Date.now()

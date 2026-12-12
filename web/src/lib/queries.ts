@@ -2,8 +2,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from './api'
 import type {
-  AiSettings, BusinessIdentity, ChatDetail, Contact, KnowledgeChunk, KnowledgeSource, KnowledgeStats, Overview,
-  QueueCounts, QueueKey, Stats, WaInfo,
+  AiSettings, BusinessIdentity, ChatDetail, Contact, Example, ExampleFilter, ExampleStats, KnowledgeChunk, KnowledgeSource,
+  KnowledgeStats, LearningConfig, Overview, QueueCounts, QueueKey, Readiness, ShadowDraft, Stats, StyleInfo, WaInfo,
 } from './types'
 
 export const qk = {
@@ -18,6 +18,11 @@ export const qk = {
   source: (id: number) => ['knowledge', 'source', id] as const,
   identity: ['identity'] as const,
   aiSettings: ['ai-settings'] as const,
+  examples: (filter: string, search: string, page: number) => ['learning', 'examples', filter, search, page] as const,
+  style: ['learning', 'style'] as const,
+  readiness: ['learning', 'readiness'] as const,
+  drafts: (contactId: number | null) => ['learning', 'drafts', contactId] as const,
+  learningConfig: ['learning', 'config'] as const,
 }
 
 export const useMe = () =>
@@ -65,3 +70,27 @@ export const useIdentity = () =>
 
 export const useAiSettings = () =>
   useQuery({ queryKey: qk.aiSettings, queryFn: () => api<AiSettings>('/ai/settings') })
+
+export const EXAMPLES_PAGE = 30
+
+export const useExamples = (filter: ExampleFilter, search: string, page: number) =>
+  useQuery({
+    queryKey: qk.examples(filter, search, page),
+    queryFn: () =>
+      api<{ items: Example[]; total: number; stats: ExampleStats }>(
+        `/learning/examples?${new URLSearchParams({ filter, search, limit: String(EXAMPLES_PAGE), offset: String(page * EXAMPLES_PAGE) })}`,
+      ),
+    placeholderData: (prev) => prev,
+  })
+
+export const useStyle = () => useQuery({ queryKey: qk.style, queryFn: () => api<StyleInfo>('/learning/style') })
+
+export const useReadiness = () => useQuery({ queryKey: qk.readiness, queryFn: () => api<Readiness>('/learning/readiness') })
+
+export const useDrafts = (contactId: number | null = null, limit = 20) =>
+  useQuery({
+    queryKey: qk.drafts(contactId),
+    queryFn: () => api<ShadowDraft[]>(`/learning/drafts?limit=${limit}${contactId ? `&contactId=${contactId}` : ''}`),
+  })
+
+export const useLearningConfig = () => useQuery({ queryKey: qk.learningConfig, queryFn: () => api<LearningConfig>('/learning/settings') })

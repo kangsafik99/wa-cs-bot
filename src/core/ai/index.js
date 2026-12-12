@@ -67,6 +67,9 @@ function st(id) {
 }
 
 const enabledProviders = () => providersSource().filter((p) => p.enabled !== false)
+
+/** Ada provider chat yang aktif? (untuk melewati draf bayangan saat AI belum diatur) */
+export const hasActiveProvider = () => enabledProviders().length > 0
 const short = (p) => ({ id: p.id, label: p.label, type: p.type, model: p.model })
 
 function markFail(p, err, isPrimary) {

@@ -8,6 +8,8 @@
 //   ai:primary      { state: 'down'|'up', provider, error? }  (untuk notifikasi Telegram, fase 5)
 //   ai:all_failed   { purpose, attempts }
 //   ai:config       pengaturan AI berubah
+//   learning:update { examples?, drafts?, style?, settings? }  (contoh/draf/panduan gaya berubah)
+//   agent:mode      { mode }  mode agen global berubah
 import { EventEmitter } from 'node:events'
 
 export const bus = new EventEmitter()

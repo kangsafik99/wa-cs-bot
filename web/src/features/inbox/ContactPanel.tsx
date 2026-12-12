@@ -1,4 +1,10 @@
+import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Check, X } from 'lucide-react'
+import { toast } from 'sonner'
+import { api } from '@/lib/api'
+import { qk } from '@/lib/queries'
+import type { ChatDetail } from '@/lib/types'
 import { cn } from 'cn'
 import { displayName, formatDay, formatPhone, MODE_LABEL } from '@/lib/format'
 import { useOverview } from '@/lib/queries'
@@ -67,15 +73,39 @@ export function ContactInfo({ contact, messageCount }: { contact: Contact; messa
           Ditangani <strong>{contact.status === 'human' ? 'manusia' : 'agen'}</strong> · mode {MODE_LABEL[mode]}
         </div>
       </div>
+      <LearningToggle contact={contact} />
+    </div>
+  )
+}
+
+/** "Kecualikan dari bahan belajar": chat kontak ini tidak dijadikan contoh (contoh lamanya disembunyikan). */
+function LearningToggle({ contact }: { contact: Contact }) {
+  const qc = useQueryClient()
+  const [busy, setBusy] = useState(false)
+  const excluded = !!contact.exclude_learning
+  const toggle = async () => {
+    setBusy(true)
+    try {
+      const { contact: c } = await api<{ contact: Contact }>(`/chats/${contact.id}/learning`, { body: { exclude: !excluded } })
+      qc.setQueryData<ChatDetail>(qk.chat(contact.id), (old) => (old ? { ...old, contact: c } : old))
+      qc.invalidateQueries({ queryKey: ['learning'] })
+      toast.success(excluded ? 'Kontak diikutkan lagi sebagai bahan belajar' : 'Kontak dikecualikan dari bahan belajar')
+    } catch (err) {
+      toast.error((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="mt-auto flex flex-col gap-1.5">
+      {excluded && <p className="text-xs text-muted-foreground">Chat kontak ini tidak dipakai sebagai contoh belajar agen.</p>}
       <Tooltip>
         <TooltipTrigger asChild>
-          <span className="mt-auto" tabIndex={0}>
-            <Button variant="outline" className="h-10 w-full font-medium text-[#5E5E6E]" disabled>
-              Kecualikan dari bahan belajar
-            </Button>
-          </span>
+          <Button variant="outline" className="h-10 w-full font-medium text-[#5E5E6E]" aria-pressed={excluded} onClick={toggle} disabled={busy}>
+            {excluded ? 'Ikutkan lagi sebagai bahan belajar' : 'Kecualikan dari bahan belajar'}
+          </Button>
         </TooltipTrigger>
-        <TooltipContent>Tersedia di fase Belajar (fase 4)</TooltipContent>
+        <TooltipContent>Mis. kontak pribadi, teman, atau chat yang bukan contoh layanan yang baik</TooltipContent>
       </Tooltip>
     </div>
   )

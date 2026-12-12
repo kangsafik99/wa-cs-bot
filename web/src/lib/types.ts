@@ -20,6 +20,7 @@ export interface Contact {
   last_direction: 'in' | 'out' | null
   waiting_since: number | null
   unread: number
+  exclude_learning: number
 }
 
 export type Sender = 'customer' | 'bot' | 'human_dashboard' | 'human_phone'
@@ -57,7 +58,7 @@ export interface WaInfo {
 
 export interface Overview {
   wa: WaStatus
-  agentMode: 'belajar' | 'persetujuan' | 'otomatis'
+  agentMode: AgentMode
   ai: AiHealth
 }
 
@@ -220,4 +221,144 @@ export interface Stats {
   humanChats: number
   needsReply: number
   contacts: number
+}
+
+// ---------- belajar (fase 4) ----------
+export type AgentMode = 'belajar' | 'persetujuan' | 'otomatis'
+export type ExampleSource = 'live' | 'import' | 'edit' | 'correction'
+export type ExampleFilter = 'semua' | 'unggulan' | ExampleSource
+
+export interface Example {
+  id: number
+  question: string
+  answer: string
+  source: ExampleSource
+  starred: boolean
+  contact_id: number | null
+  import_id: number | null
+  q_ts: number | null
+  a_ts: number | null
+  created_at: number
+  contact_name: string | null
+  contact_phone: string | null
+}
+
+export interface ExampleStats {
+  total: number
+  starred: number
+  bySource: Record<ExampleSource, number>
+  excludedContacts: number
+}
+
+export interface ImportPreview {
+  token: string
+  filename: string
+  files: { file: string; messages: number }[]
+  messages: number
+  participants: { name: string; count: number }[]
+  format: { dateOrder: string; hour12: boolean }
+  firstTs: number
+  lastTs: number
+}
+
+export interface ImportDryRun {
+  pairs: number
+  skipped: number
+  maxGapHours: number
+  samples: { question: string; answer: string }[]
+}
+
+export interface ImportResult {
+  importId: number
+  pairs: number
+  inserted: number
+  duplicates: number
+  skipped: number
+}
+
+export interface StyleVersion {
+  id: number
+  content?: string
+  preview?: string
+  source: 'ai' | 'manual' | 'restore'
+  example_count: number
+  provider: string | null
+  model: string | null
+  created_at: number
+}
+
+export interface StyleInfo {
+  current: (StyleVersion & { content: string }) | null
+  versions: StyleVersion[]
+  generating: boolean
+  exampleCount: number
+  minExamples: number
+}
+
+export interface LearningSettings {
+  shadowEnabled: boolean
+  sampleRate: number
+  maxGapHours: number
+}
+
+export interface ReadinessThresholds {
+  minExamples: number
+  minShadowScore: number
+  shadowWindow: number
+  minApprovalRate: number
+  approvalWindow: number
+}
+
+export type DraftStatus = 'membuat' | 'menunggu' | 'dinilai' | 'kedaluwarsa' | 'gagal'
+
+export interface ShadowDraft {
+  id: number
+  contact_id: number
+  status: DraftStatus
+  question: string
+  reply: string | null
+  provider: string | null
+  model: string | null
+  error: string | null
+  human_reply: string | null
+  score_content: number | null
+  score_style: number | null
+  score_cosine: number | null
+  score: number | null
+  score_notes: string | null
+  created_at: number
+  scored_at: number | null
+  contact_name: string | null
+  contact_phone: string | null
+  confidence: number | null
+  grounded: boolean | null
+  needs_human: boolean | null
+}
+
+export interface ModeLogEntry {
+  id: number
+  from_mode: AgentMode | null
+  to_mode: AgentMode
+  actor: string
+  created_at: number
+}
+
+export interface Readiness {
+  mode: AgentMode
+  thresholds: ReadinessThresholds
+  learning: LearningSettings
+  examples: ExampleStats
+  shadow: { count: number; avg: number | null; avgContent: number | null; avgStyle: number | null; statusCounts: Partial<Record<DraftStatus, number>> }
+  approval: { rate: number | null; window: number }
+  thumbs: { downRate: number | null }
+  belajar: { examplesOk: boolean; shadowOk: boolean; ready: boolean }
+  suggestion: { to: AgentMode; available: boolean } | null
+  modeLog: ModeLogEntry[]
+}
+
+export interface LearningConfig {
+  learning: LearningSettings
+  readiness: ReadinessThresholds
+  modes: AgentMode[]
+  availableModes: AgentMode[]
 }

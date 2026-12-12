@@ -1,13 +1,16 @@
-// Halaman Knowledge (sesuai kanvas): sumber + status index, Uji tanya, identitas bisnis.
-// Tab "Contoh chat" dan "Panduan gaya" diisi di fase 4.
+// Halaman Knowledge (sesuai kanvas): sumber + status index, Uji tanya, identitas bisnis,
+// contoh chat (bahan belajar) dan panduan gaya.
 import { useState } from 'react'
-import { Plus } from 'lucide-react'
+import { Plus, Upload } from 'lucide-react'
+import { useSearchParams } from 'react-router'
 import { useKnowledge } from '@/lib/queries'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { Card, Page, PhaseNotice, SkeletonCard } from '@/components/layout/Placeholder'
+import { Card, Page } from '@/components/layout/Placeholder'
+import { ExamplesTab } from '@/features/learning/ExamplesTab'
+import { StyleTab } from '@/features/learning/StyleTab'
+import { ImportDialog } from '@/features/learning/ImportDialog'
 import { AddSourceDialog } from './AddSourceDialog'
 import { SourceSheet } from './SourceSheet'
 import { TestAskCard } from './TestAsk'
@@ -17,26 +20,23 @@ import { StatusLabel, TypeBadge, formatUpdated } from './parts'
 export function KnowledgePage() {
   const [adding, setAdding] = useState(false)
   const [openId, setOpenId] = useState<number | null>(null)
+  const [importing, setImporting] = useState(false)
+  // Tab tersimpan di URL (?tab=contoh) supaya bisa ditautkan dari halaman lain.
+  const [params, setParams] = useSearchParams()
+  const tab = ['sumber', 'contoh', 'gaya'].includes(params.get('tab') || '') ? params.get('tab')! : 'sumber'
 
   return (
     <Page>
-      <Tabs defaultValue="sumber" className="gap-4">
+      <Tabs value={tab} onValueChange={(v) => setParams(v === 'sumber' ? {} : { tab: v }, { replace: true })} className="gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <TabsList className="mr-auto">
             <TabsTrigger value="sumber">Sumber</TabsTrigger>
             <TabsTrigger value="contoh">Contoh chat</TabsTrigger>
             <TabsTrigger value="gaya">Panduan gaya</TabsTrigger>
           </TabsList>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span tabIndex={0}>
-                <Button variant="outline" disabled>
-                  Import ekspor chat
-                </Button>
-              </span>
-            </TooltipTrigger>
-            <TooltipContent>Segera hadir di fase 4 (Belajar)</TooltipContent>
-          </Tooltip>
+          <Button variant="outline" onClick={() => setImporting(true)}>
+            <Upload /> Import ekspor chat
+          </Button>
           <Button onClick={() => setAdding(true)}>
             <Plus /> Tambah sumber
           </Button>
@@ -50,17 +50,16 @@ export function KnowledgePage() {
           <IdentityCard />
         </TabsContent>
         <TabsContent value="contoh" className="flex flex-col gap-4">
-          <PhaseNotice phase="fase 4">Contoh chat dari balasan CS manusia, import ekspor chat WhatsApp, cari, hapus, dan tandai contoh unggulan.</PhaseNotice>
-          <SkeletonCard title="Contoh chat" rows={4} />
+          <ExamplesTab onImport={() => setImporting(true)} />
         </TabsContent>
         <TabsContent value="gaya" className="flex flex-col gap-4">
-          <PhaseNotice phase="fase 4">Panduan gaya dirangkum AI dari contoh chat, bisa diedit manual, dengan riwayat versi.</PhaseNotice>
-          <SkeletonCard title="Panduan gaya" rows={2} />
+          <StyleTab />
         </TabsContent>
       </Tabs>
 
       <AddSourceDialog open={adding} onOpenChange={setAdding} />
       <SourceSheet id={openId} onClose={() => setOpenId(null)} />
+      <ImportDialog open={importing} onOpenChange={setImporting} />
     </Page>
   )
 }

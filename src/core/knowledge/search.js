@@ -16,7 +16,7 @@ const STOPWORDS = new Set(
   ).split(/\s+/)
 )
 
-const fold = (t) => String(t || '').toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '')
+export const fold = (t) => String(t || '').toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '')
 
 /**
  * Stemming ringan Bahasa Indonesia (konservatif): buang partikel/kepemilikan,

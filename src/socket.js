@@ -28,6 +28,18 @@ export function attachSocket(httpServer, sessionMiddleware) {
   bus.on('contact:update', forward('contact:update'))
   bus.on('knowledge:update', forward('knowledge:update'))
   bus.on('ai:health', forward('ai:health'))
+  // Event belajar bisa beruntun (import, sweep); diteruskan paling sering tiap 500 ms.
+  let pendingLearning = null
+  bus.on('learning:update', (p) => {
+    pendingLearning = { ...(pendingLearning || {}), ...p }
+    if (pendingLearning.timer) return
+    pendingLearning.timer = setTimeout(() => {
+      const { timer, ...payload } = pendingLearning
+      pendingLearning = null
+      io.emit('learning:update', payload)
+    }, 500)
+  })
+  bus.on('agent:mode', forward('agent:mode'))
   bus.on('wa:status', async () => {
     try {
       io.emit('wa:status', await waStatusForClient())

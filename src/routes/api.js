@@ -3,12 +3,15 @@ import QRCode from 'qrcode'
 import { wa } from '../wa/client.js'
 import { sendText } from '../wa/send.js'
 import {
-  listChats, listMessages, getContact, markRead, getStats, getQueueCounts, setContactStatus, countMessages, getSetting, QUEUE_FILTERS
+  listChats, listMessages, getContact, markRead, getStats, getQueueCounts, setContactStatus, countMessages, QUEUE_FILTERS
 } from '../db/repo.js'
 import { bus } from '../events.js'
 import { asyncRoute } from './util.js'
 import { knowledgeRouter } from './knowledge.js'
 import { aiRouter } from './ai.js'
+import { learningRouter } from './learning.js'
+import { setContactExcluded } from '../core/learning/examples.js'
+import { getAgentMode } from '../core/learning/settings.js'
 import { getHealth } from '../core/ai/index.js'
 
 /** Status WA untuk dashboard, QR sudah dalam bentuk gambar (data URL). */
@@ -27,6 +30,7 @@ export const apiRouter = Router()
 
 apiRouter.use('/knowledge', knowledgeRouter)
 apiRouter.use('/ai', aiRouter)
+apiRouter.use('/learning', learningRouter)
 
 // ---------- koneksi WhatsApp ----------
 apiRouter.get('/wa/status', asyncRoute(async (req, res) => res.json(await waStatusForClient())))
@@ -102,12 +106,19 @@ apiRouter.post('/chats/:id/status', asyncRoute(async (req, res) => {
   res.json({ contact })
 }))
 
+// Kecualikan / ikutkan kontak sebagai bahan belajar.
+apiRouter.post('/chats/:id/learning', asyncRoute(async (req, res) => {
+  if (typeof req.body?.exclude !== 'boolean') return res.status(400).json({ error: 'exclude wajib boolean' })
+  const contact = setContactExcluded(Number(req.params.id), req.body.exclude)
+  bus.emit('contact:update', { contact })
+  res.json({ contact })
+}))
+
 // ---------- ringkasan status (header dashboard) ----------
 apiRouter.get('/overview', asyncRoute(async (req, res) => {
   res.json({
     wa: wa.getStatus().status,
-    // Mode agen dipakai penuh mulai fase 4; default sesuai spesifikasi.
-    agentMode: getSetting('agent_mode', 'belajar'),
+    agentMode: getAgentMode(),
     ai: getHealth()
   })
 }))
