@@ -3,7 +3,7 @@
 Agen AI customer service WhatsApp untuk bisnis sendiri (Baileys v7, Node.js).
 Spesifikasi lengkap dan urutan fase ada di [CLAUDE.md](CLAUDE.md).
 
-**Status: Fase 8 (atribusi iklan + Meta Conversions API).**
+**Status: Fase 9 selesai. Semua fase di CLAUDE.md sudah dibangun dan berjalan di Easypanel.**
 - Fase 1: koneksi WhatsApp (QR atau pairing code), reconnect otomatis, ping → pong, pemisahan
   pesan `fromMe` dari HP vs dari bot, log pesan mentah kontak baru, `/health`, Dockerfile.
 - Fase 2: dashboard **React + Vite + TypeScript + Tailwind + shadcn/ui** di `web/`, mengikuti kanvas
@@ -41,6 +41,9 @@ Spesifikasi lengkap dan urutan fase ada di [CLAUDE.md](CLAUDE.md).
   hot lead (atau manual), Purchase dari Tandai closing, antrian dengan coba ulang, **Log CAPI**
   (Kirim ulang, payload & respons Meta), **Kirim test event**, dan halaman **Analitik** (iklan vs
   organik: kontak, hot lead, pembeli, closing, omzet).
+- Fase 9: image Docker pindah ke **Node 26** (LTS terbaru), panduan deploy Easypanel lengkap
+  (volume, env, domain, update, backup, reset password, masalah umum). Healthcheck, shutdown rapi,
+  dan data yang bertahan setelah restart sudah diuji di container.
 
 ## Jalankan lokal
 
@@ -93,14 +96,103 @@ npm test
 
 ## Deploy di Easypanel
 
-1. Buat **App** baru, sumber **GitHub** → repo ini, build method **Dockerfile** (multi-stage: dashboard
-   di-build di dalam image, tidak perlu build manual).
-2. **Mounts**: tambahkan volume dengan mount path `/app/data`. Tanpa volume ini,
-   sesi WA hilang dan Anda harus scan QR lagi setiap kali redeploy.
-3. **Environment**: salin dari `.env.example` (minimal `PORT=3000`, `TZ=Asia/Jakarta`).
-   Isi juga `ADMIN_PASSWORD` dan `SESSION_SECRET` (string acak panjang).
-4. **Domains**: arahkan domain ke port `3000` (HTTPS otomatis). Cek `https://domain-anda/health`.
-5. Deploy, buka domain, masuk dengan `ADMIN_PASSWORD`, lalu hubungkan WhatsApp dari halaman **Pengaturan**.
+Satu container berisi backend + dashboard (hasil build Vite), satu domain. API di `/api`, Socket.IO
+di origin yang sama, healthcheck di `/health`. Image berbasis `node:26-slim` (LTS terbaru), tanpa
+Chromium dan tanpa build tools.
+
+### 1. Buat service
+
+1. Di project Easypanel: **+ Service → App**.
+2. **Source → GitHub**: pilih repo ini dan branch yang akan dideploy.
+3. **Build → Dockerfile**, path `Dockerfile`. Dashboard di-build di dalam image (tahap 1), jadi tidak
+   perlu `npm run build` manual.
+
+### 2. Volume (wajib)
+
+**Mounts → Add Volume**, mount path **`/app/data`**. Isinya:
+
+| Path | Isi |
+| --- | --- |
+| `data/bot.db` | database SQLite (chat, kontak, knowledge, contoh, pengaturan, log CAPI) |
+| `data/auth/` | sesi WhatsApp (Baileys) |
+| `data/uploads/` | file PDF/DOCX knowledge yang diupload |
+| `data/raw-first-messages.log` | isi mentah pesan pertama kontak baru (cek metadata iklan) |
+
+Tanpa volume, semua data dan sesi WA hilang setiap redeploy (harus scan QR lagi).
+
+### 3. Environment
+
+Salin dari `.env.example`:
+
+| Variabel | Wajib | Keterangan |
+| --- | --- | --- |
+| `PORT` | ya | `3000` (samakan dengan port domain) |
+| `ADMIN_PASSWORD` | ya | password awal; hanya dipakai saat DB masih kosong |
+| `SESSION_SECRET` | disarankan | string acak panjang, mis. `openssl rand -hex 32` |
+| `PUBLIC_URL` | disarankan | `https://domain-anda`, untuk link di notifikasi Telegram |
+| `TZ` | disarankan | `Asia/Jakarta` (sudah default di image) |
+| `HISTORY_SYNC` | tidak | `true` untuk meminta riwayat chat penuh saat login pertama |
+| `PING_PONG` | tidak | `false` di produksi |
+| `LOG_LEVEL`, `BAILEYS_LOG_LEVEL` | tidak | default `info` / `warn` |
+
+Kredensial AI, Telegram, dan Meta CAPI **tidak** ditaruh di env: semuanya diisi dari dashboard,
+disimpan di DB, dan tampil tersamar.
+
+### 4. Domain
+
+**Domains → Add Domain**, arahkan ke port **3000**. HTTPS dibuat otomatis oleh Easypanel. Socket.IO
+(WebSocket) berjalan di balik proxy Easypanel tanpa pengaturan tambahan; aplikasi memakai
+`trust proxy` supaya cookie sesi `secure` di HTTPS.
+
+### 5. Deploy & login
+
+1. Klik **Deploy**. Cek `https://domain-anda/health`, hasilnya `{"ok":true,"wa":"...","uptime":...}`.
+2. Buka domain, masuk dengan `ADMIN_PASSWORD`, lalu segera ganti password di **Pengaturan**.
+3. **Pengaturan → Koneksi WhatsApp**: scan QR atau pakai pairing code (WhatsApp → Perangkat
+   tertaut → Tautkan perangkat).
+4. Lanjutkan pengaturan: Provider AI, Identitas bisnis + Knowledge, Telegram, lalu (opsional) Meta
+   Conversions API. Mode agen mulai dari **Belajar**.
+
+### Update, restart, dan backup
+
+- **Update**: push ke branch yang dipakai lalu klik **Deploy** (atau aktifkan auto deploy). Migrasi
+  database berjalan otomatis saat start. Sesi WA tetap tersimpan di volume.
+- **Shutdown rapi**: container menerima SIGTERM, socket WA ditutup **tanpa logout**, lalu DB ditutup.
+  Proses berjalan langsung dengan `node` (bukan `npm`) supaya sinyal sampai ke aplikasi.
+- **Healthcheck**: image memanggil `/health` tiap 30 detik. `/health` tetap 200 walau WA terputus,
+  supaya container tidak di-restart terus saat menunggu scan QR; status WA ada di field `wa`.
+- **Backup**: salin folder volume `/app/data` (terutama `bot.db` dan `auth/`). Untuk backup saat
+  aplikasi jalan, cukup `bot.db`, `bot.db-wal`, dan `bot.db-shm` disalin bersamaan, atau matikan
+  service sebentar.
+- **Pindah server**: pindahkan isi volume ke server baru sebelum service dijalankan. Jangan
+  menjalankan dua instance dengan sesi WA yang sama sekaligus.
+
+### Masalah umum
+
+| Gejala | Penyebab / solusi |
+| --- | --- |
+| Harus scan QR setiap redeploy | volume `/app/data` belum dipasang |
+| Login dashboard langsung keluar lagi | domain belum HTTPS, atau `SESSION_SECRET` berubah-ubah |
+| Lupa password admin | lihat "Reset password admin" di bawah |
+| WA "closed" setelah logout dari HP | sesi dihapus otomatis; scan QR baru di Pengaturan |
+| Notifikasi Telegram berisi link `localhost` | isi `PUBLIC_URL` |
+
+**Reset password admin.** Buka **Console** service di Easypanel, jalankan perintah di bawah, lalu
+restart service. Password kembali ke nilai `ADMIN_PASSWORD` di env dan semua sesi login lama keluar.
+
+```bash
+node -e "const D=require('better-sqlite3');const d=new D('/app/data/bot.db');d.prepare(\"DELETE FROM settings WHERE key='admin_password_hash'\").run();d.prepare('DELETE FROM sessions').run()"
+```
+
+## Checklist uji Fase 9 (deploy)
+
+- [ ] Service Easypanel memakai build **Dockerfile** dan volume di **`/app/data`**.
+- [ ] `https://domain-anda/health` mengembalikan `ok: true`, dan `wa: "open"` setelah WA terhubung.
+- [ ] Membuka `https://domain-anda/api/stats` tanpa login menghasilkan 401.
+- [ ] Redeploy: setelah selesai, WA langsung terhubung lagi tanpa scan QR, dan chat/pengaturan
+      lama masih ada.
+- [ ] Notifikasi Telegram berisi link ke domain sendiri (`PUBLIC_URL`).
+- [ ] Dashboard realtime: kirim pesan dari HP lain, pesan muncul di Inbox tanpa refresh.
 
 ## Checklist uji Fase 8
 
