@@ -3,7 +3,7 @@
 Agen AI customer service WhatsApp untuk bisnis sendiri (Baileys v7, Node.js).
 Spesifikasi lengkap dan urutan fase ada di [CLAUDE.md](CLAUDE.md).
 
-**Status: Fase 6 (mode Otomatis + handover + menu).**
+**Status: Fase 7 (anti-spam, limit, hot lead, jam operasional).**
 - Fase 1: koneksi WhatsApp (QR atau pairing code), reconnect otomatis, ping → pong, pemisahan
   pesan `fromMe` dari HP vs dari bot, log pesan mentah kontak baru, `/health`, Dockerfile.
 - Fase 2: dashboard **React + Vite + TypeScript + Tailwind + shadcn/ui** di `web/`, mengikuti kanvas
@@ -31,6 +31,10 @@ Spesifikasi lengkap dan urutan fase ada di [CLAUDE.md](CLAUDE.md).
   otomatis (koreksi jadi contoh), statistik "dinilai buruk". **Handover** lewat kata kunci, menu,
   atau laporan agen, dan kembali ke agen otomatis setelah N menit tanpa aktivitas CS. **Menu CS
   angka** (opsional) yang bisa diedit dari dashboard.
+- Fase 7: **anti-spam & limit** (maks pesan per menit per nomor, maks balasan otomatis per nomor per
+  hari, daftar blokir, whitelist), **deteksi hot lead** (kata kunci + skor minat beli dari AI, tab
+  Leads di halaman Kontak, tandai/hapus manual, notifikasi dashboard + Telegram), dan **jam
+  operasional** opsional (pesan "di luar jam kerja" sekali per periode tutup, agen diam sampai buka).
 
 ## Jalankan lokal
 
@@ -91,6 +95,25 @@ npm test
    Isi juga `ADMIN_PASSWORD` dan `SESSION_SECRET` (string acak panjang).
 4. **Domains**: arahkan domain ke port `3000` (HTTPS otomatis). Cek `https://domain-anda/health`.
 5. Deploy, buka domain, masuk dengan `ADMIN_PASSWORD`, lalu hubungkan WhatsApp dari halaman **Pengaturan**.
+
+## Checklist uji Fase 7
+
+- [ ] **Pengaturan**: kartu **Deteksi hot lead**, **Jam operasional**, dan **Limit & anti-spam**
+      tampil dengan default (kata kunci lead, skor AI 70, 15 pesan/menit, 20 balasan otomatis/hari).
+- [ ] Kirim lebih dari 15 pesan dalam semenit dari satu nomor. Semua pesan tampil di inbox, yang
+      berlebih berlabel "Diabaikan (spam)", dan agen tidak membalas/membuat draf untuknya.
+- [ ] Masukkan satu nomor ke **Daftar blokir**, Simpan, lalu kirim pesan dari nomor itu: pesannya
+      tidak muncul di dashboard sama sekali. Nomor di **Whitelist** bebas dari kedua limit.
+- [ ] Kirim "cara bayarnya gimana?" dari nomor baru. Chat berlabel **Hot lead**, panel kontak
+      menampilkan alasannya, lonceng dan Telegram memberi tahu (sekali per kontak).
+- [ ] Setelah agen membuat draf, panel kontak menampilkan **Skor lead** dari AI. Skor ≥ 70 juga
+      menandai hot lead. Tombol "Hapus tanda hot lead" / "Tandai hot lead" bisa dipakai kapan saja.
+- [ ] **Kontak → Leads** dan kotak **Hot lead** di Ringkasan menampilkan jumlah yang sama.
+- [ ] Mode Otomatis dengan limit harian diperkecil (mis. 1): balasan otomatis kedua untuk nomor yang
+      sama tidak dikirim, tetapi masuk antrian dengan alasan "Limit balasan otomatis harian".
+- [ ] Aktifkan **Jam operasional** dan matikan hari ini. Kirim pesan: pelanggan menerima pesan "di
+      luar jam kerja" sekali saja, pesan berikutnya tidak dibalas, chat tetap di "Perlu dibalas".
+      Setelah selesai, matikan lagi jam operasional jika tidak dipakai.
 
 ## Checklist uji Fase 6
 
@@ -190,6 +213,27 @@ npm test
   Balasan dikirim ke JID persis seperti yang diterima.
 - `markOnlineOnConnect: false` supaya HP bisnis tetap menerima notifikasi.
 - Grup, status/broadcast, dan newsletter diabaikan.
+- Anti-spam (keputusan Fase 7): pesan yang melebihi limit per menit tetap disimpan dan tampil di
+  dashboard (kolom `messages.ignored = 'spam'`), tetapi tidak memicu agen, hot lead, menu, maupun
+  notifikasi, dan tidak ikut membentuk contoh belajar. Hitungan memakai waktu terima server, hanya
+  untuk pesan realtime. Daftar blokir membuang pesan sebelum disimpan. Nomor ditulis bebas (08…,
+  +62…, spasi/strip) dan disimpan sebagai 62…. Whitelist bebas dari limit per menit dan limit
+  harian; nomor lain tetap dilayani.
+- Limit balasan otomatis harian dihitung per kontak sejak tengah malam (TZ server, `Asia/Jakarta`
+  di produksi). Draf yang melewati limit masuk antrian persetujuan, tidak hilang.
+- Hot lead: kata kunci dicek di setiap pesan pelanggan (juga untuk kontak berstatus human, karena
+  hanya notifikasi). Skor AI `lead_score` (0–100) diminta di setiap draf, termasuk draf bayangan
+  mode Belajar, dan disimpan di kontak; jika model tidak mengisinya, skor dibiarkan kosong. Skor
+  dihitung sebelum aturan pengecualian dicek, jadi opsi "hot lead selalu butuh persetujuan" ikut
+  berlaku pada pesan yang sama. Kontak ditandai sekali; notifikasi hanya saat pertama kali.
+- Jam operasional (keputusan Fase 7): di luar jam, pesan "di luar jam kerja" dikirim sekali per
+  periode tutup (dikirim lagi hanya jika bisnis sempat buka sejak pesan terakhir). Pesan itu
+  ditandai `ignored = 'hours'`, tidak dihitung sebagai balasan: chat tetap di "Perlu dibalas", dan
+  saat jam buka pesan pelanggan sebelum dan sesudahnya dijawab sebagai satu blok. Jam tutup lebih
+  kecil dari jam buka berarti lewat tengah malam (mis. 20:00–02:00). Menu tetap jalan di luar jam.
+- Pesan keluar dicatat di database **sebelum** jeda "sedang mengetik". Pesan pelanggan yang masuk
+  selama jeda itu tetap dianggap belum dibalas, jadi agen membuat draf baru untuknya (perbaikan
+  Fase 7; sebelumnya pertanyaan kedua bisa terlewat).
 - Jangan commit `.env` atau folder `data/`.
 - Index kata kunci memakai FTS5 dengan tokenizer **trigram** ditambah stemming ringan Bahasa
   Indonesia pada pertanyaan, supaya "cicilan" cocok dengan "dicicil" dan "bayar" dengan "pembayaran".

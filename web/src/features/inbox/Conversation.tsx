@@ -25,6 +25,7 @@ function senderLabel(m: Message) {
   if (m.sender === 'bot' && m.draft_status === 'disetujui') return 'Agen · disetujui Admin'
   if (m.sender === 'bot' && m.draft_status === 'diedit') return 'Agen · diedit Admin'
   if (m.sender === 'bot' && m.draft_status === 'otomatis') return 'Agen · otomatis'
+  if (m.sender === 'bot' && m.ignored === 'hours') return 'Agen · di luar jam kerja'
   return SENDER_LABEL[m.sender]
 }
 
@@ -48,6 +49,7 @@ function Bubble({ m }: { m: Message }) {
           ? 'self-end rounded-[16px_16px_4px_16px] bg-accent'
           : 'self-start rounded-[16px_16px_16px_4px] border bg-card',
         m.status === 'failed' && 'ring-1 ring-destructive/40',
+        m.ignored === 'spam' && 'border-dashed opacity-70',
       )}
     >
       {media && (
@@ -63,6 +65,11 @@ function Bubble({ m }: { m: Message }) {
         <span>{formatTime(m.ts)}</span>
         <StatusMark m={m} />
         {m.status === 'failed' && <span className="text-destructive">Gagal terkirim</span>}
+        {m.ignored === 'spam' && (
+          <span className="font-medium text-warn-fg" title="Melebihi limit pesan per menit, agen tidak memproses pesan ini">
+            · Diabaikan (spam)
+          </span>
+        )}
       </div>
       {m.sender === 'bot' && m.draft_status === 'otomatis' && <AutoRating m={m} />}
     </div>

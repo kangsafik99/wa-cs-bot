@@ -16,7 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Card } from '@/components/layout/Placeholder'
 
 /** Daftar kata kunci sebagai chip. Enter atau koma menambah. */
-function KeywordInput({ id, label, hint, value, onChange, placeholder }: {
+export function KeywordInput({ id, label, hint, value, onChange, placeholder }: {
   id: string
   label: string
   hint?: string
@@ -62,7 +62,7 @@ function KeywordInput({ id, label, hint, value, onChange, placeholder }: {
   )
 }
 
-function SaveRow({ dirty, busy, onReset, onSave }: { dirty: boolean; busy: boolean; onReset: () => void; onSave: () => void }) {
+export function SaveRow({ dirty, busy, onReset, onSave }: { dirty: boolean; busy: boolean; onReset: () => void; onSave: () => void }) {
   return (
     <div className="flex justify-end gap-2">
       {dirty && (
@@ -78,7 +78,7 @@ function SaveRow({ dirty, busy, onReset, onSave }: { dirty: boolean; busy: boole
 }
 
 /** State form yang disalin dari data server + simpan via PUT. */
-function useForm<T>(data: T | undefined, path: string, key: readonly unknown[], okMsg: string) {
+export function useForm<T>(data: T | undefined, path: string, key: readonly unknown[], okMsg: string) {
   const qc = useQueryClient()
   const [form, setForm] = useState<T | null>(null)
   const [busy, setBusy] = useState(false)
@@ -102,7 +102,7 @@ function useForm<T>(data: T | undefined, path: string, key: readonly unknown[], 
   return { form, setForm, dirty, busy, save, reset: () => data && setForm(data) }
 }
 
-function RuleSwitch({ id, label, hint, checked, onChange }: { id: string; label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void }) {
+export function RuleSwitch({ id, label, hint, checked, onChange }: { id: string; label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <div className="flex items-start justify-between gap-4">
       <div>
@@ -134,7 +134,7 @@ export function GuardrailsCard() {
             <RuleSwitch id="g-grounded" label="Tidak berdasar knowledge" hint="Draf berisi fakta yang tidak ada di knowledge" checked={g.requireGrounded} onChange={(v) => set('requireGrounded', v)} />
             <RuleSwitch id="g-human" label="Agen minta manusia" hint="Agen sendiri menandai perlu ditangani CS" checked={g.needsHuman} onChange={(v) => set('needsHuman', v)} />
             <RuleSwitch id="g-negative" label="Sentimen pelanggan negatif" checked={g.negativeSentiment} onChange={(v) => set('negativeSentiment', v)} />
-            <RuleSwitch id="g-hot" label="Hot lead selalu butuh persetujuan" hint="Deteksi hot lead aktif di fase 7" checked={g.hotLeadApproval} onChange={(v) => set('hotLeadApproval', v)} />
+            <RuleSwitch id="g-hot" label="Hot lead selalu butuh persetujuan" hint="Draf untuk kontak hot lead tidak dikirim otomatis" checked={g.hotLeadApproval} onChange={(v) => set('hotLeadApproval', v)} />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="g-conf">Ambang keyakinan minimal</Label>

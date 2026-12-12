@@ -1,11 +1,14 @@
 // Alur pesan masuk (lihat CLAUDE.md):
-//   simpan pesan → (kontak baru: catat pesan mentah)
+//   filter (grup/status/newsletter di wa/message.js; daftar blokir di sini)
+//   → ratelimit (pesan berlebih tetap disimpan, ditandai 'spam', agen diam)
+//   → simpan pesan → (kontak baru: catat pesan mentah) → deteksi hot lead
 //   → kontak berstatus human? berhenti (dashboard sudah menerima pesannya)
 //   → kata kunci handover? handover (tanpa balasan ke pelanggan)
 //   → menu aktif & cocok? balasan menu (deterministik, semua mode)
+//   → di luar jam kerja? pesan jam kerja (sekali per periode tutup), agen diam
 //   → agen sesuai mode (core/agent/modes.js)
 // Balasan manusia (HP/dashboard) dijadikan contoh lewat event bus di modes.js.
-// Fase berikutnya menambahkan filter, ratelimit, hot lead, jam operasional, atribusi iklan.
+// Fase 8 menambahkan atribusi iklan.
 import { BufferJSON } from 'baileys'
 import { config } from '../config.js'
 import { logger } from '../logger.js'
@@ -18,6 +21,9 @@ import { SENDER_BY_DIRECTION, messageTimestamp } from '../wa/message.js'
 import { onCustomerMessage } from './agent/modes.js'
 import { detectHandoverKeyword, handoverContact } from './handover.js'
 import { getMenuSettings, matchMenu, renderMenu } from './menu.js'
+import { getLimits, isBlocked, exceedsPerMinute } from './ratelimit.js'
+import { detectLeadKeyword } from './leads.js'
+import { getHours, isOpen, needsHoursNotice } from './hours.js'
 
 const log = logger.child({ mod: 'router' })
 
@@ -32,8 +38,16 @@ export function attachRouter(wa) {
 
 export async function handleMessage(wa, { msg, type, direction, identity, content }) {
   const inbound = direction === 'inbound'
+  const limits = getLimits()
+  // Daftar blokir: pesan masuk dari nomor ini dibuang (tidak disimpan).
+  if (inbound && isBlocked(identity.phone, limits)) {
+    log.info({ phone: identity.phone }, 'pesan dari nomor yang diblokir diabaikan')
+    return
+  }
   // Nama dari pushName hanya valid untuk pesan pelanggan (fromMe = nama kita sendiri).
   const { contact, isNew } = upsertContact(identity, { name: inbound ? msg.pushName || null : null })
+  // Limit per menit (hanya pesan realtime): pesan berlebih disimpan tetapi diabaikan agen.
+  const spam = inbound && type === 'notify' && exceedsPerMinute(contact, { s: limits })
 
   const message = insertMessage({
     contactId: contact.id,
@@ -44,7 +58,8 @@ export async function handleMessage(wa, { msg, type, direction, identity, conten
     text: content.text,
     ts: messageTimestamp(msg),
     status: inbound ? null : 'sent',
-    raw: isNew && inbound ? JSON.stringify(msg, BufferJSON.replacer) : null
+    raw: isNew && inbound ? JSON.stringify(msg, BufferJSON.replacer) : null,
+    ignored: spam ? 'spam' : null
   })
   // null = sudah tersimpan (mis. echo pesan yang dikirim lewat aplikasi ini).
   if (!message) return
@@ -65,6 +80,10 @@ export async function handleMessage(wa, { msg, type, direction, identity, conten
   // Pesan masuk dari pelanggan. Hanya proses yang realtime (notify),
   // bukan pesan riwayat/backfill (append).
   if (type !== 'notify') return
+  if (spam) {
+    log.warn({ ...summary, perMinute: limits.perMinute }, 'limit pesan per menit terlampaui: pesan disimpan, agen mengabaikan')
+    return
+  }
   log.info(summary, 'pesan masuk')
 
   if (isNew) {
@@ -85,6 +104,12 @@ export async function handleMessage(wa, { msg, type, direction, identity, conten
     return
   }
 
+  try {
+    detectLeadKeyword(contact.id, content.text)
+  } catch (err) {
+    log.error({ err: err?.message }, 'deteksi hot lead gagal')
+  }
+
   const current = getContact(contact.id)
   if (current?.status === 'human') {
     log.debug({ contactId: contact.id }, 'kontak ditangani manusia: agen diam')
@@ -98,6 +123,7 @@ export async function handleMessage(wa, { msg, type, direction, identity, conten
   }
 
   if (await handleMenu(wa, current, content.text)) return
+  if (await handleHours(wa, current)) return
 
   // Agen: keputusan sesuai mode.
   onCustomerMessage(contact.id)
@@ -124,6 +150,27 @@ export async function handleMenu(wa, contact, text) {
     log.info({ contactId: contact.id, menu: m.type, item: m.index }, 'balasan menu terkirim')
   } catch (err) {
     log.error({ err: err?.message, contactId: contact.id }, 'gagal mengirim balasan menu')
+  }
+  return true
+}
+
+/**
+ * Jam operasional. @returns {Promise<boolean>} true jika di luar jam kerja (agen diam).
+ * Pesan "di luar jam kerja" dikirim sekali per periode tutup.
+ */
+export async function handleHours(wa, contact, { nowSec = Math.floor(Date.now() / 1000), settings = getHours() } = {}) {
+  if (!settings.enabled) return false
+  if (isOpen(new Date(nowSec * 1000), settings)) return false
+  if (needsHoursNotice({ lastNoticeAt: contact.hours_notice_at, nowSec, s: settings })) {
+    getDb().prepare('UPDATE contacts SET hours_notice_at = ? WHERE id = ?').run(nowSec, contact.id)
+    try {
+      await sendText(wa.sock, contact, settings.message, { sender: 'bot', ignored: 'hours' })
+      log.info({ contactId: contact.id }, 'pesan di luar jam kerja terkirim')
+    } catch (err) {
+      log.error({ err: err?.message, contactId: contact.id }, 'gagal mengirim pesan di luar jam kerja')
+    }
+  } else {
+    log.debug({ contactId: contact.id }, 'di luar jam kerja: pesan jam kerja sudah dikirim periode ini, agen diam')
   }
   return true
 }

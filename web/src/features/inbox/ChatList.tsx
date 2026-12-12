@@ -43,9 +43,10 @@ function ChatRow({ c, active, now }: { c: Contact; active: boolean; now: number 
             </span>
           )}
         </div>
-        {(c.status === 'human' || c.source === 'ad' || !!c.pending_draft) && (
+        {(c.status === 'human' || c.source === 'ad' || !!c.pending_draft || !!c.hot_lead) && (
           <div className="mt-1 flex flex-wrap gap-1">
             {!!c.pending_draft && <Tag tone="warn">Draf menunggu</Tag>}
+            {!!c.hot_lead && <Tag tone="hot">Hot lead</Tag>}
             {c.status === 'human' && <Tag tone="human">Manusia</Tag>}
             {c.source === 'ad' && <Tag tone="ad">Iklan</Tag>}
           </div>

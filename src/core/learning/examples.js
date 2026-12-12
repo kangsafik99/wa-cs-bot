@@ -149,7 +149,8 @@ export function addExample({ question, answer, source, contactId = null }) {
 
 /** Ubah pesan DB menjadi masukan buildPairs. */
 export function toPairInput(rows) {
-  return rows.map((m) => ({
+  // Pesan "di luar jam kerja" dan spam tidak ikut membentuk pasangan contoh.
+  return rows.filter((m) => !m.ignored).map((m) => ({
     id: m.id,
     ts: m.ts,
     text: m.text,

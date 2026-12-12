@@ -85,7 +85,7 @@ export function upsertContact(identity, { name } = {}) {
   })()
 }
 
-// Filter antrian & label inbox. Hot lead/closing baru terisi di fase berikutnya.
+// Filter antrian & label inbox. Closing terisi di fase 8.
 export const QUEUE_FILTERS = {
   semua: '1',
   perlu_dibalas: `last_direction = 'in'`,
@@ -94,7 +94,7 @@ export const QUEUE_FILTERS = {
   agent: `status = 'agent'`,
   selesai: `last_direction = 'out'`,
   iklan: `source = 'ad'`,
-  hot: '0',
+  hot: 'hot_lead = 1',
   closing: '0'
 }
 
@@ -156,8 +156,8 @@ export function insertMessage(m) {
   return db.transaction(() => {
     const info = db
       .prepare(
-        `INSERT OR IGNORE INTO messages(contact_id, wa_id, direction, sender, type, text, ts, status, raw, draft_id, created_at)
-         VALUES(@contactId, @waId, @direction, @sender, @type, @text, @ts, @status, @raw, @draftId, @createdAt)`
+        `INSERT OR IGNORE INTO messages(contact_id, wa_id, direction, sender, type, text, ts, status, raw, draft_id, ignored, created_at)
+         VALUES(@contactId, @waId, @direction, @sender, @type, @text, @ts, @status, @raw, @draftId, @ignored, @createdAt)`
       )
       .run({
         contactId: m.contactId,
@@ -170,9 +170,15 @@ export function insertMessage(m) {
         status: m.status ?? null,
         raw: m.raw ?? null,
         draftId: m.draftId ?? null,
+        ignored: m.ignored ?? null,
         createdAt: now()
       })
     if (info.changes === 0) return null
+    // Pesan "di luar jam kerja" tidak dihitung sebagai balasan: chat tetap menunggu.
+    if (m.ignored === 'hours') {
+      db.prepare('UPDATE contacts SET last_message_at = MAX(COALESCE(last_message_at, 0), ?) WHERE id = ?').run(m.ts ?? now(), m.contactId)
+      return getMessage(info.lastInsertRowid)
+    }
     const preview = (m.text || (m.type ? `[${m.type}]` : '')).slice(0, 200)
     const ts = m.ts ?? now()
     const inbound = m.direction === 'in' ? 1 : 0
@@ -240,6 +246,8 @@ export function getStats() {
     outToday: db.prepare(`SELECT COUNT(*) c FROM messages WHERE ts >= ? AND direction = 'out'`).get(since).c,
     autoToday: db.prepare(`SELECT COUNT(*) c FROM drafts WHERE status = 'otomatis' AND decided_at >= ?`).get(since).c,
     pendingDrafts: db.prepare(`SELECT COUNT(*) c FROM drafts WHERE kind = 'approval' AND status = 'menunggu'`).get().c,
-    contacts: db.prepare('SELECT COUNT(*) c FROM contacts').get().c
+    contacts: db.prepare('SELECT COUNT(*) c FROM contacts').get().c,
+    leads: db.prepare('SELECT COUNT(*) c FROM contacts WHERE hot_lead = 1').get().c,
+    leadsToday: db.prepare('SELECT COUNT(*) c FROM contacts WHERE hot_lead = 1 AND hot_lead_at >= ?').get(since).c
   }
 }

@@ -16,13 +16,14 @@ export function ContactAvatar({ contact, size = 36, className }: { contact: Cont
   )
 }
 
-type Tone = 'human' | 'ad' | 'warn' | 'neutral' | 'ok'
+type Tone = 'human' | 'ad' | 'warn' | 'neutral' | 'ok' | 'hot'
 const TONE: Record<Tone, string> = {
   human: 'bg-human-bg text-human-fg',
   ad: 'bg-ad-bg text-ad-fg',
   warn: 'bg-warn-bg text-warn-fg',
   neutral: 'bg-muted text-[#3A3A47]',
   ok: 'bg-[#E8F6EE] text-[#15803D]',
+  hot: 'bg-[#FDECEC] text-[#B42318]',
 }
 
 export function Tag({ tone, children, className }: { tone: Tone; children: React.ReactNode; className?: string }) {

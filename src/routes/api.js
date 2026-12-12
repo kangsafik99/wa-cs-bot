@@ -18,6 +18,7 @@ import { telegramRouter } from './telegram.js'
 import { agentRouter } from './agent.js'
 import { handoverContact, returnToAgent } from '../core/handover.js'
 import { listNotifications, markNotificationsRead } from '../notify/index.js'
+import { markHotLead, clearHotLead } from '../core/leads.js'
 
 /** Status WA untuk dashboard, QR sudah dalam bentuk gambar (data URL). */
 export async function waStatusForClient() {
@@ -148,6 +149,16 @@ apiRouter.post('/chats/:id/status', asyncRoute(async (req, res) => {
   if (status === 'human') handoverContact(id, { reason: 'Diambil alih admin', by: 'admin', notify: false })
   else if (status === 'agent') returnToAgent(id, { by: 'admin' })
   else return res.status(400).json({ error: 'Status tidak valid' })
+  res.json({ contact: getContact(id) })
+}))
+
+// Tandai / hapus tanda hot lead (admin).
+apiRouter.post('/chats/:id/lead', asyncRoute(async (req, res) => {
+  const id = Number(req.params.id)
+  if (!getContact(id)) return res.status(404).json({ error: 'Kontak tidak ditemukan' })
+  if (typeof req.body?.hot !== 'boolean') return res.status(400).json({ error: 'hot wajib boolean' })
+  if (req.body.hot) markHotLead(id, { reason: 'Ditandai admin', by: 'admin', notifyAdmin: false })
+  else clearHotLead(id)
   res.json({ contact: getContact(id) })
 }))
 

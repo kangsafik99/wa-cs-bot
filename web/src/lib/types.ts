@@ -24,6 +24,10 @@ export interface Contact {
   pending_draft?: number
   status_at?: number | null
   status_reason?: string | null
+  lead_score?: number | null
+  hot_lead?: number
+  hot_lead_at?: number | null
+  lead_reason?: string | null
 }
 
 export type Sender = 'customer' | 'bot' | 'human_dashboard' | 'human_phone'
@@ -42,6 +46,8 @@ export interface Message {
   draft_status?: DraftStatus | null
   draft_rating?: 'up' | 'down' | null
   draft_correction?: string | null
+  /** 'spam' = melebihi limit per menit (agen mengabaikan); 'hours' = pesan otomatis di luar jam kerja */
+  ignored?: 'spam' | 'hours' | null
 }
 
 export interface ChatDetail {
@@ -284,6 +290,8 @@ export interface Stats {
   humanChats: number
   needsReply: number
   contacts: number
+  leads: number
+  leadsToday: number
 }
 
 // ---------- belajar (fase 4) ----------
@@ -478,4 +486,31 @@ export interface MenuSettings {
   items: MenuItem[]
   footer: string
   windowMin: number
+}
+
+// ---------- fase 7 ----------
+export interface LimitSettings {
+  perMinute: number
+  autoPerDay: number
+  blocklist: string[]
+  whitelist: string[]
+}
+
+export interface LeadSettings {
+  enabled: boolean
+  keywords: string[]
+  minScore: number
+}
+
+export interface DayHours {
+  open: string
+  close: string
+}
+
+export interface HoursSettings {
+  enabled: boolean
+  timezone: string
+  /** '0' = Minggu … '6' = Sabtu; null = tutup */
+  days: Record<string, DayHours | null>
+  message: string
 }

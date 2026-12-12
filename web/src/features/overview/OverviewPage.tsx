@@ -25,10 +25,12 @@ export function OverviewPage() {
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
         <StatTile label="Total kontak" value={v(s?.contacts)} />
-        <StatTile label="Lead" value="—" hint="Fase 7" />
+        <Link to="/kontak" className="rounded-2xl focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none">
+          <StatTile label="Hot lead" value={v(s?.leads)} hint={s ? `${s.leadsToday} baru hari ini` : undefined} />
+        </Link>
         <StatTile label="Balasan otomatis hari ini" value={v(s?.autoToday)} />
       </div>
-      <PhaseNotice phase="fase 7–8">Grafik tren dan ringkasan lead akan tampil di sini.</PhaseNotice>
+      <PhaseNotice phase="fase 8">Grafik tren dan atribusi iklan akan tampil di sini.</PhaseNotice>
     </Page>
   )
 }

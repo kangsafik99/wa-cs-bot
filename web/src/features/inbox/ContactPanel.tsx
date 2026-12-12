@@ -26,13 +26,19 @@ export function ContactInfo({ contact, messageCount }: { contact: Contact; messa
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-xl bg-background p-2.5">
           <div className="text-xs text-muted-foreground">Skor lead</div>
-          <div className="text-lg font-bold text-muted-foreground" title="Skor lead dihitung mulai fase 7">—</div>
+          <div
+            className={cn('text-lg font-bold', contact.lead_score == null && 'text-muted-foreground', !!contact.hot_lead && 'text-[#B42318]')}
+            title={contact.lead_score == null ? 'Skor dari AI muncul setelah agen membuat draf untuk kontak ini' : 'Skor minat beli dari AI (0–100)'}
+          >
+            {contact.lead_score ?? '—'}
+          </div>
         </div>
         <div className="rounded-xl bg-background p-2.5">
           <div className="text-xs text-muted-foreground">Pesan</div>
           <div className="text-lg font-bold">{messageCount}</div>
         </div>
       </div>
+      <LeadSection contact={contact} />
       <div className="flex flex-col gap-1.5">
         <SectionLabel>Sumber</SectionLabel>
         {contact.source === 'ad' ? (
@@ -77,6 +83,46 @@ export function ContactInfo({ contact, messageCount }: { contact: Contact; messa
         )}
       </div>
       <LearningToggle contact={contact} />
+    </div>
+  )
+}
+
+/** Hot lead: tanda, alasan, dan tombol tandai/hapus tanda. */
+function LeadSection({ contact }: { contact: Contact }) {
+  const qc = useQueryClient()
+  const [busy, setBusy] = useState(false)
+  const hot = !!contact.hot_lead
+  const toggle = async () => {
+    setBusy(true)
+    try {
+      const { contact: c } = await api<{ contact: Contact }>(`/chats/${contact.id}/lead`, { body: { hot: !hot } })
+      qc.setQueryData<ChatDetail>(qk.chat(contact.id), (old) => (old ? { ...old, contact: c } : old))
+      qc.invalidateQueries({ queryKey: ['chats'] })
+      qc.invalidateQueries({ queryKey: qk.queues })
+      toast.success(hot ? 'Tanda hot lead dihapus' : 'Kontak ditandai hot lead')
+    } catch (err) {
+      toast.error((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="flex flex-col gap-1.5">
+      <SectionLabel>Lead</SectionLabel>
+      {hot ? (
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <Tag tone="hot">Hot lead</Tag>
+            {contact.hot_lead_at && <span className="text-xs text-muted-foreground">sejak {formatDay(contact.hot_lead_at)}</span>}
+          </div>
+          {contact.lead_reason && <div className="text-muted-foreground">Alasan: {contact.lead_reason}</div>}
+        </div>
+      ) : (
+        <div className="text-muted-foreground">Belum terdeteksi hot lead</div>
+      )}
+      <Button variant="outline" size="sm" className="self-start" onClick={toggle} disabled={busy}>
+        {hot ? 'Hapus tanda hot lead' : 'Tandai hot lead'}
+      </Button>
     </div>
   )
 }

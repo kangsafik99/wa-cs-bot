@@ -22,6 +22,8 @@ import { sweepShadowDrafts } from './scoring.js'
 import { notifyDraftPending } from '../../notify/index.js'
 import { handoverContact, setAgentCanceller } from '../handover.js'
 import { checkGuardrails, getGuardrails, customerAskedForHuman } from './guardrails.js'
+import { applyLeadScore } from '../leads.js'
+import { autoLimitReached, getLimits } from '../ratelimit.js'
 
 const log = logger.child({ mod: 'agent' })
 const now = () => Math.floor(Date.now() / 1000)
@@ -120,10 +122,14 @@ export function pendingConversation(contactId) {
   const rows = getDb()
     .prepare('SELECT * FROM (SELECT * FROM messages WHERE contact_id = ? ORDER BY ts DESC, id DESC LIMIT 60) ORDER BY ts ASC, id ASC')
     .all(contactId)
+    // Pesan otomatis "di luar jam kerja" bukan balasan: pesan pelanggan sebelum dan
+    // sesudahnya tetap dianggap satu blok yang belum dibalas.
+    .filter((m) => m.ignored !== 'hours')
   let i = rows.length
   while (i > 0 && rows[i - 1].direction === 'in') i--
-  const block = rows.slice(i)
-  const history = rows.slice(Math.max(0, i - HISTORY_LIMIT), i)
+  // Pesan spam (melebihi limit per menit) disimpan tetapi diabaikan agen.
+  const block = rows.slice(i).filter((m) => !m.ignored)
+  const history = rows.slice(Math.max(0, i - HISTORY_LIMIT), i).filter((m) => !m.ignored)
   const question = block.map((m) => m.text.trim()).filter(Boolean).join('\n')
   return { block, history, question }
 }
@@ -202,6 +208,14 @@ async function processContact(contactId) {
     )
     ok = cur?.status === 'membuat'
     draft = res.draft
+    // Skor hot lead dari AI (semua jenis draf, termasuk bayangan).
+    if (draft.lead_score != null) {
+      try {
+        applyLeadScore(contactId, draft.lead_score, { message: question })
+      } catch (err) {
+        log.warn({ err: err.message, contactId }, 'gagal menyimpan skor lead')
+      }
+    }
     log.info(
       { contactId, draftId, kind, provider: res.provider.label, model: res.model, confidence: res.draft.confidence },
       kind === 'approval' ? 'draf persetujuan dibuat (menunggu admin)' : 'draf bayangan dibuat (tidak dikirim)'
@@ -260,6 +274,11 @@ async function afterApprovalDraft({ contactId, draftId, draft, question, autoSen
   if (!guard.ok) {
     log.info({ contactId, draftId, reasons: guard.reasons }, 'mode otomatis: draf kena aturan pengecualian, masuk antrian')
     return queue(guard.reasons.join('; '))
+  }
+  const limits = getLimits()
+  if (autoLimitReached(contact, limits)) {
+    log.info({ contactId, draftId, autoPerDay: limits.autoPerDay }, 'mode otomatis: limit harian tercapai, masuk antrian')
+    return queue(`Limit balasan otomatis harian (${limits.autoPerDay}) tercapai`)
   }
   if (!transport.isReady()) return queue('WhatsApp tidak tersambung saat akan mengirim otomatis')
 

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from './api'
 import type {
   AiSettings, AppNotification, BusinessIdentity, TelegramSettings, TelegramType, ChatDetail, Contact, Example, ExampleFilter, ExampleStats, KnowledgeChunk, KnowledgeSource,
-  KnowledgeStats, LearningConfig, Overview, QueueCounts, QueueKey, Readiness, ShadowDraft, Stats, StyleInfo, WaInfo, Guardrails, HandoverSettings, MenuSettings,
+  KnowledgeStats, LearningConfig, Overview, QueueCounts, QueueKey, Readiness, ShadowDraft, Stats, StyleInfo, WaInfo, Guardrails, HandoverSettings, MenuSettings, LimitSettings, LeadSettings, HoursSettings,
 } from './types'
 
 export const qk = {
@@ -28,6 +28,9 @@ export const qk = {
   guardrails: ['agent', 'guardrails'] as const,
   handover: ['agent', 'handover'] as const,
   menu: ['agent', 'menu'] as const,
+  limits: ['agent', 'limits'] as const,
+  leads: ['agent', 'leads'] as const,
+  hours: ['agent', 'hours'] as const,
 }
 
 export const useMe = () =>
@@ -117,3 +120,12 @@ export const useHandoverSettings = () =>
 
 export const useMenuSettings = () =>
   useQuery({ queryKey: qk.menu, queryFn: () => api<{ settings: MenuSettings; preview: string }>('/agent/menu') })
+
+export const useLimitSettings = () =>
+  useQuery({ queryKey: qk.limits, queryFn: () => api<{ settings: LimitSettings; defaults: LimitSettings }>('/agent/limits') })
+
+export const useLeadSettings = () =>
+  useQuery({ queryKey: qk.leads, queryFn: () => api<{ settings: LeadSettings; defaults: LeadSettings }>('/agent/leads') })
+
+export const useHoursSettings = () =>
+  useQuery({ queryKey: qk.hours, queryFn: () => api<{ settings: HoursSettings; openNow: boolean; defaults?: HoursSettings }>('/agent/hours') })

@@ -15,7 +15,7 @@ export const QUEUES: { key: QueueKey; label: string; hint?: string }[] = [
 
 export const LABELS: { key: QueueKey; label: string; dot: string; hint?: string }[] = [
   { key: 'iklan', label: 'Dari Iklan', dot: 'bg-[#2563EB]' },
-  { key: 'hot', label: 'Hot lead', dot: 'bg-danger', hint: 'Deteksi hot lead di fase 7' },
+  { key: 'hot', label: 'Hot lead', dot: 'bg-danger' },
   { key: 'closing', label: 'Closing', dot: 'bg-ok', hint: 'Tandai closing di fase 8' },
 ]
 

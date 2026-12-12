@@ -253,6 +253,17 @@ const MIGRATIONS = [
   ALTER TABLE contacts ADD COLUMN menu_at INTEGER;         -- menu angka terakhir ditampilkan
   -- Kontak yang sudah human sebelum fase 6: hitung timeout kembali-ke-agen mulai sekarang.
   UPDATE contacts SET status_at = CAST(strftime('%s','now') AS INTEGER) WHERE status = 'human';
+  `,
+  // 7: anti-spam, hot lead, jam operasional (fase 7)
+  `
+  ALTER TABLE contacts ADD COLUMN lead_score INTEGER;      -- skor AI 0–100 dari draf terakhir
+  ALTER TABLE contacts ADD COLUMN hot_lead INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE contacts ADD COLUMN hot_lead_at INTEGER;
+  ALTER TABLE contacts ADD COLUMN lead_reason TEXT;        -- mis. kata kunci "harga" / skor AI 85
+  ALTER TABLE contacts ADD COLUMN hours_notice_at INTEGER; -- pesan "di luar jam kerja" terakhir
+  CREATE INDEX idx_contacts_hot ON contacts(hot_lead, hot_lead_at DESC);
+
+  ALTER TABLE messages ADD COLUMN ignored TEXT;            -- spam: tersimpan, tapi tidak diproses agen
   `
 ]
 

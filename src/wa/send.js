@@ -42,18 +42,9 @@ const randomDelay = () => delayRange[0] + Math.floor(Math.random() * Math.max(0,
  * @param {string} text
  * @param {{typing?: boolean, sender?: 'bot'|'human_dashboard', draftId?: number}} [opts]
  */
-export async function sendText(sock, contact, text, { typing = true, sender = 'bot', draftId = null } = {}) {
+export async function sendText(sock, contact, text, { typing = true, sender = 'bot', draftId = null, ignored = null } = {}) {
   if (!sock) throw new Error('WhatsApp belum terhubung')
   const jid = contact.reply_jid
-  if (typing) {
-    try {
-      await sock.sendPresenceUpdate('composing', jid)
-      await sleep(randomDelay())
-      await sock.sendPresenceUpdate('paused', jid)
-    } catch (err) {
-      logger.debug({ err }, 'gagal kirim presence, lanjut kirim pesan')
-    }
-  }
   // ID dibuat dan dicatat SEBELUM mengirim, karena Baileys bisa memancarkan
   // event upsert untuk pesan sendiri sebelum sendMessage selesai.
   const messageId = generateMessageIDV2(sock.user?.id)
@@ -66,9 +57,24 @@ export async function sendText(sock, contact, text, { typing = true, sender = 'b
     type: 'conversation',
     text,
     status: 'pending',
-    draftId
+    draftId,
+    // 'hours' = pesan otomatis "di luar jam kerja": chat tetap di "Perlu dibalas".
+    ignored
   })
   if (row) bus.emit('message:new', { contact: getContact(contact.id), message: row })
+
+  // Baris pesan dicatat SEBELUM jeda "sedang mengetik": pesan pelanggan yang masuk
+  // selama jeda itu berurutan SESUDAH balasan ini, sehingga tetap dianggap belum
+  // dibalas dan agen membuat draf baru untuknya.
+  if (typing) {
+    try {
+      await sock.sendPresenceUpdate('composing', jid)
+      await sleep(randomDelay())
+      await sock.sendPresenceUpdate('paused', jid)
+    } catch (err) {
+      logger.debug({ err }, 'gagal kirim presence, lanjut kirim pesan')
+    }
+  }
 
   try {
     const sent = await sock.sendMessage(jid, { text }, { messageId })
